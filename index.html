@@ -1358,6 +1358,28 @@ img{max-width:100%;display:block;}
 .sheet-btn-row{display:flex;flex-direction:column;gap:8px;}
 .share-plain{user-select:text;-webkit-user-select:text;background:#fff;border-radius:18px;padding:14px 15px;font-size:17px;font-weight:800;line-height:1.6;color:#3a2d6b;white-space:pre-wrap;word-break:keep-all;box-shadow:inset 0 0 0 2px #e3d9f5;}
 
+/* ☁️ 진도 클라우드 자동 저장 상태 */
+.cloud-row{display:flex;justify-content:center;margin-top:8px;}
+.cloud-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border:none;border-radius:99px;
+  background:rgba(255,255,255,.86);color:#22396b;font-family:"Jua","Pretendard",sans-serif;font-weight:400;font-size:14.5px;line-height:1;
+  box-shadow:0 3px 0 rgba(47,111,208,.28), inset 0 0 0 1.5px rgba(255,255,255,.95);white-space:nowrap;}
+.cloud-pill:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(47,111,208,.28);}
+.cloud-pill[data-phase="saving"]{color:#2b4f8a;}
+.cloud-pill[data-phase="offline"]{color:#8a4a00;background:rgba(255,244,220,.94);box-shadow:0 3px 0 rgba(190,120,0,.28), inset 0 0 0 1.5px rgba(255,255,255,.95);}
+.cloud-panel{background:linear-gradient(180deg,#f2f8ff,#e6f0ff);border-radius:20px;padding:12px 13px 13px;margin:0 0 12px;box-shadow:0 4px 0 #bcd0ee, inset 0 0 0 2px #fff;}
+.cloud-panel .cloud-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:4px;}
+.cloud-panel .cloud-head b{font-family:"Jua",sans-serif;font-weight:400;font-size:19px;color:#22396b;}
+.cloud-panel .cloud-state{margin-left:auto;font-size:12.5px;font-weight:800;color:#2f5fa8;background:#fff;border-radius:99px;padding:4px 10px;box-shadow:0 2px 0 #c7d8f2;white-space:nowrap;}
+.cloud-panel .cloud-note{font-size:12.5px;font-weight:700;color:#5a6a8c;line-height:1.45;word-break:keep-all;margin-bottom:8px;}
+.cloud-panel .cloud-sum{background:#fff;border-radius:14px;padding:9px 11px;margin-bottom:10px;}
+.cloud-panel .cs-row{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;line-height:1.35;}
+.cloud-panel .cs-row b{font-family:"Jua",sans-serif;font-weight:400;font-size:16px;color:#3a2d6b;flex:0 0 auto;}
+.cloud-panel .cs-row span{font-size:13.5px;font-weight:800;color:#2f4470;word-break:keep-all;}
+.cloud-panel .cs-sub{font-size:12px;font-weight:700;color:#6a7a9c;line-height:1.45;margin:1px 0 7px;word-break:keep-all;}
+.cloud-panel .cs-sub:last-child{margin-bottom:0;}
+.cloud-panel .cloud-btns{display:flex;flex-direction:column;gap:8px;}
+.cloud-panel .cloud-btns .btn3d.sm{width:100%;margin:0;padding:11px 12px;font-size:16px;}
+
 /* 정자 획순 따라쓰기 v2 */
 .trace-top{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;}
 .trace-ref{font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","Pretendard",sans-serif;font-weight:500;font-size:30px;line-height:1;color:#2f6b45;background:#fff;border-radius:16px;padding:9px 13px;min-width:54px;text-align:center;box-shadow:0 4px 0 #cfe3c2, inset 0 0 0 2px #eafff0;white-space:nowrap;}
@@ -1731,6 +1753,7 @@ img{max-width:100%;display:block;}
       </div>
       <h1 class="home-title"><span class="t1">우리 집</span><span class="t2">놀이 공부방</span></h1>
       <p class="home-sub">태민이와 은호의 신나는 비밀 기지 ✨</p>
+      <div class="cloud-row"><button class="cloud-pill push" id="cloud-pill" type="button" aria-label="클라우드 저장 상태 · 오늘 기록 (엄마용) 열기"><span id="cloud-pill-txt">☁️ 자동 저장 준비</span></button></div>
       <div class="profiles">
         <button class="profile p-taemin push" id="go-taemin" aria-label="태민이의 시계탑 들어가기">
           <div class="p-art"><span class="p-badge" id="home-tm-badge">오늘 아직 안 했어요</span></div>
@@ -1871,6 +1894,7 @@ img{max-width:100%;display:block;}
   </div>
 </div>
 <input type="file" id="file-img" accept="image/*" hidden>
+<input type="file" id="cloud-restore-file" accept="application/json,.json" hidden>
 
 <script>
 /* =====================================================================
@@ -1884,16 +1908,17 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 function shuffle(arr){ const a = arr.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function todayStr(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
+window.CLOUD_HOOK = null;
 const LS = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e){ return d; } },
-  set(k, v){ try { localStorage.setItem(k, String(v)); } catch(e){} },
+  set(k, v){ try { const sv = String(v); localStorage.setItem(k, sv); if (window.CLOUD_HOOK){ try { window.CLOUD_HOOK(k, sv); } catch(e){} } } catch(e){} },
   del(k){ try { localStorage.removeItem(k); } catch(e){} },
   num(k, d = 0){ const n = parseInt(LS.get(k, ''), 10); return isNaN(n) ? d : n; },
   flag(k){ return LS.get(k, '0') === '1'; }
 };
 
 /* v6 핫픽스: 예전에 눌렀던 미리보기(체험) 플래그가 남아 있으면 부팅 때 지운다 — 실제 기록은 건드리지 않음 */
-['tm_preview', 'tm_ph5_preview'].forEach(function(k){ LS.del(k); });
+['tm_preview', 'tm_ph5_preview', 'wrongBasketGrad'].forEach(function(k){ LS.del(k); });
 
 const S = {
   sound: LS.get('sound_on', '1') !== '0',
@@ -2316,6 +2341,7 @@ function toast(msg, ms){
 function openSheet(title, html){
   $('#sheet-title').textContent = title;
   $('#sheet-body').innerHTML = html;
+  $('#sheet').dataset.kind = 'other';
   $('#sheet').hidden = false;
 }
 function closeSheet(){ $('#sheet').hidden = true; }
@@ -2653,12 +2679,53 @@ function childTodaySummaryHTML(child){
     '<div class="lc-att">' + att + '</div>' +
     lines.map(function(l){ return '<div class="lc-line">· ' + l + '</div>'; }).join('') + '</div>';
 }
-function openTodayLog(){
-  try { Sound.play('click'); } catch(e){}
-  const html = childTodaySummaryHTML('tm') + childTodaySummaryHTML('eh') +
+/* ---- ☁️ 클라우드 저장 패널 + 전체 저장 진도 요약 (엄마용) ---- */
+function cloudSummaryHTML(){
+  const tmCh = (typeof ph5DoneCount === 'function') ? ph5DoneCount() : 0;
+  const tmEx = (typeof ph5ExamDoneCount === 'function') ? ph5ExamDoneCount() : 0;
+  const tmBooks = (typeof storyReadCount === 'function') ? storyReadCount() : 0;
+  const tmChAll = (typeof PH5_CHAPTERS !== 'undefined') ? PH5_CHAPTERS.length : 12;
+  const tmExAll = (typeof PH5_EXAMS !== 'undefined') ? PH5_EXAMS.length : 4;
+  const tmBooksAll = (typeof STORY_BOOKS !== 'undefined') ? STORY_BOOKS.length : 4;
+  const tmDay = (typeof phv4DayCount === 'function') ? phv4DayCount() : 0;
+  const traceAll = (typeof TRACE_ORDER !== 'undefined') ? TRACE_ORDER.length : 0;
+  const traceDone = (typeof TRACE_ORDER !== 'undefined') ? TRACE_ORDER.filter(function(k){ return LS.flag('eh_trace_' + k); }).length : 0;
+  const hangulDone = ['spell', 'trace'].filter(function(k){ return LS.flag('eh_step_' + k); }).length;
+  const heroWeb = LS.num('eh_hero_web_clears'), heroDash = LS.num('eh_hero_dash_clears');
+  const heroClear = heroWeb + heroDash;
+  const stateTxt = (typeof CloudSave !== 'undefined') ? CloudSave.statusText() : '기기에만 저장';
+  return '<div class="cloud-panel">' +
+    '<div class="cloud-head"><span class="cloud-ico" aria-hidden="true">☁️</span><b>클라우드 자동 저장</b><span class="cloud-state" id="cloud-sheet-state">' + stateTxt + '</span></div>' +
+    '<div class="cloud-note">태민 폰 · 은호 태블릿 · 엄마 폰 어디서 열어도 같은 진도를 자동으로 불러와요. 인터넷이 끊겨도 기기에 먼저 저장하고, 다시 연결되면 저절로 맞춰요.</div>' +
+    '<div class="cloud-sum">' +
+      '<div class="cs-row"><b>태민</b><span>파닉스 챕터 ' + tmCh + '/' + tmChAll + ' · 시험 ' + tmEx + '/' + tmExAll + ' · 스토리북 ' + tmBooks + '/' + tmBooksAll + '권 · 미션 도장 ' + (S.tm.mstamps || 0) + '개</span></div>' +
+      '<div class="cs-sub">부품 ' + S.tm.parts + '개 · 출석 도장 ' + S.tm.stamps + '/10 · 겨울방학 Day ' + tmDay + '/30 · 오답 바구니 ' + ((typeof ph5BasketCount === 'function') ? ph5BasketCount() : 0) + '개</div>' +
+      '<div class="cs-row"><b>은호</b><span>한글 완료 단계 ' + hangulDone + '/2 · 히어로 클리어 ' + heroClear + '회 · 미션 도장 ' + ((typeof ehMissionStamps === 'function') ? ehMissionStamps() : 0) + '개</span></div>' +
+      '<div class="cs-sub">한글 맞춤법 ' + (LS.flag('eh_step_spell') ? '✅' : '⬜') + ' · 획순 따라쓰기 ' + (LS.flag('eh_step_trace') ? '✅' : '⬜') + ' · 따라쓴 글자 ' + traceDone + '/' + traceAll + ' · 거미줄 구출 ' + heroWeb + '회 · 달리기 ' + heroDash + '회 · 황금 링 ' + S.eh.rings + '개 · 출석 도장 ' + S.eh.stamps + '/10</div>' +
+    '</div>' +
+    '<div class="cloud-btns">' +
+      '<button class="btn3d blue sm push" data-cloud-sync>☁️ 지금 바로 클라우드 동기화</button>' +
+      '<button class="btn3d green sm push" data-cloud-backup>💾 백업 파일 저장</button>' +
+      '<button class="btn3d white sm push" data-cloud-restore>📂 백업 불러오기</button>' +
+    '</div>' +
+  '</div>';
+}
+function todayLogHTML(){
+  return childTodaySummaryHTML('tm') + childTodaySummaryHTML('eh') + cloudSummaryHTML() +
     '<p class="log-note">출석 도장은 하루에 1개, 미션 도장은 하루에 2개까지 받아요. (부품·황금 링은 상한 없이 계속 쌓여요) 아이가 화면에서 [💌 엄마한테 자랑하기]를 누르면 카카오톡·문자로 오늘의 기록을 바로 보낼 수 있어요.</p>' +
     '<div class="sheet-btn-row"><button class="btn3d pink sm push" data-share="tm">💌 태민 자랑 메시지 보내기</button><button class="btn3d pink sm push" data-share="eh">💌 은호 자랑 메시지 보내기</button></div>';
-  openSheet('📋 오늘 기록 (엄마용)', html);
+}
+function refreshTodayLogSheet(){
+  const sh = document.getElementById('sheet');
+  if (!sh || sh.hidden || sh.dataset.kind !== 'log') return;
+  const body = document.getElementById('sheet-body');
+  if (body) body.innerHTML = todayLogHTML();
+}
+function openTodayLog(){
+  try { Sound.play('click'); } catch(e){}
+  openSheet('📋 오늘 기록 (엄마용)', todayLogHTML());
+  const sh = document.getElementById('sheet'); if (sh) sh.dataset.kind = 'log';
+  try { if (typeof CloudSave !== 'undefined') CloudSave.refreshSoon(); } catch(e){}
 }
 
 
@@ -4126,29 +4193,32 @@ const PH5_STORY_SENT = [
 const PH5_PASS_RATE = 0.6;
 const PH5_EXAM_PASS_RATE = 0.7;
 
-/* ---- 오답 무한 바구니 (localStorage: wrongBasket) ---- */
+/* ---- 오답 무한 바구니 (localStorage: wrongBasket) ----
+   · 졸업한 단어는 배열에서 지우지 않고 grad(졸업 시각 ms)만 찍어 숨긴다 → 다른 기기와 합쳐도 "졸업"이 전달된다.
+   · 다시 틀리면 grad=0 · lastAt=지금 으로 되살아난다. (기존 {id,streak,misses,added,last} 데이터와도 호환) */
+function ph5BasketRaw(){
+  try { const a = JSON.parse(LS.get(PH5_BASKET_KEY, '[]')); return Array.isArray(a) ? a : []; } catch(e){ return []; }
+}
 function ph5BasketLoad(){
-  try {
-    const a = JSON.parse(LS.get(PH5_BASKET_KEY, '[]'));
-    return Array.isArray(a) ? a.filter(function(x){ return x && x.id && PH5_ITEMS[x.id]; }) : [];
-  } catch(e){ return []; }
+  return ph5BasketRaw().filter(function(x){ return x && x.id && PH5_ITEMS[x.id] && !x.grad; });
 }
 function ph5BasketSave(a){ LS.set(PH5_BASKET_KEY, JSON.stringify(a)); }
 function ph5BasketCount(){ return ph5BasketLoad().length; }
 function ph5BasketAdd(id){
   if (!PH5_ITEMS[id]) return;
-  const a = ph5BasketLoad();
-  const it = a.find(function(x){ return x.id === id; });
-  if (it){ it.streak = 0; it.misses = (it.misses || 1) + 1; it.last = todayStr(); }
-  else a.push({ id: id, streak: 0, misses: 1, added: todayStr(), last: todayStr() });
+  const a = ph5BasketRaw();
+  const now = Date.now();
+  const it = a.find(function(x){ return x && x.id === id; });
+  if (it){ it.grad = 0; it.streak = 0; it.misses = (it.misses || 1) + 1; it.last = todayStr(); it.lastAt = now; }
+  else a.push({ id: id, streak: 0, misses: 1, added: todayStr(), last: todayStr(), lastAt: now });
   ph5BasketSave(a);
 }
-function ph5BasketHit(id){ /* 한 번에 맞힘 → 연속 정답 +1, 2번 연속이면 졸업 */
-  const a = ph5BasketLoad();
-  const i = a.findIndex(function(x){ return x.id === id; });
+function ph5BasketHit(id){ /* 한 번에 맞힘 → 연속 정답 +1, 2번 연속이면 졸업(숨김) */
+  const a = ph5BasketRaw();
+  const i = a.findIndex(function(x){ return x && x.id === id && !x.grad; });
   if (i < 0) return null;
   a[i].streak = (a[i].streak || 0) + 1;
-  if (a[i].streak >= 2){ a.splice(i, 1); ph5BasketSave(a); return 'graduate'; }
+  if (a[i].streak >= 2){ a[i].grad = Date.now(); ph5BasketSave(a); return 'graduate'; }
   ph5BasketSave(a);
   return a[i].streak;
 }
@@ -7107,15 +7177,18 @@ function t2Syllable(ch){
   return out;
 }
 
+/* 획순 따라쓰기 글자 목록 — 화면과 엄마용 진도 요약이 같이 쓴다 */
+const TRACE_GROUPS = [
+  { label:'자음', keys:['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ','ㅂ','ㅅ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'] },
+  { label:'모음', keys:['ㅏ','ㅑ','ㅓ','ㅕ','ㅗ','ㅛ','ㅜ','ㅠ','ㅡ','ㅣ'] },
+  { label:'쉬운 글자', keys:['가','나','다','라','마','바','사','아','자','차','카','타','파','하'] },
+  { label:'쉬운 낱말', keys:['엄마','아빠','나비','우유','사과','포도'] }
+];
+const TRACE_ORDER = [].concat.apply([], TRACE_GROUPS.map(function(g){ return g.keys; }));
 function openTrace(){
   setStage('은호 · 정자 획순 따라쓰기', function(inner){
-    const GRP = [
-      { label:'자음', keys:['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ','ㅂ','ㅅ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'] },
-      { label:'모음', keys:['ㅏ','ㅑ','ㅓ','ㅕ','ㅗ','ㅛ','ㅜ','ㅠ','ㅡ','ㅣ'] },
-      { label:'쉬운 글자', keys:['가','나','다','라','마','바','사','아','자','차','카','타','파','하'] },
-      { label:'쉬운 낱말', keys:['엄마','아빠','나비','우유','사과','포도'] }
-    ];
-    const ORDER = [].concat.apply([], GRP.map(function(g){ return g.keys; }));
+    const GRP = TRACE_GROUPS;
+    const ORDER = TRACE_ORDER;
     let curKey = 'ㄱ';
     inner.innerHTML = '<div class="trace-top"><div class="trace-ref" id="tr-ref"></div><div class="trace-title-wrap"><div class="trace-char" id="tr-title"></div><div class="trace-info" id="tr-info"></div></div></div>' +
       '<div class="trace-chips">' + GRP.map(function(g){
@@ -7302,7 +7375,8 @@ function openTrace(){
     }
     function complete(){
       FX.confettiRain(60); Sound.play('fanfare'); Sound.voice(pickGood());
-      ehRing(1); setEhStep('trace'); renderEunho();
+      ehRing(1); setEhStep('trace'); try { LS.set('eh_trace_' + curKey, '1'); } catch(e){}
+      renderEunho();
       doneEl.innerHTML = '<div class="done-btns">' +
         '<button class="btn3d green big push" data-nextchar>다음 글자 ▶</button>' +
         '<button class="btn3d white big push" data-redo>다시 쓰기</button></div>';
@@ -14137,6 +14211,462 @@ function openCoopMap(){
 }
 
 /* =====================================================================
+   17-B) ☁️ 진도 클라우드 자동 저장 · 동기화 (Firebase RTDB REST, SDK 없이 fetch)
+   — 모든 학습 진도 키는 LS.set 즉시 localStorage에 저장(오프라인 OK) → 1.2초 뒤 바뀐 키만 PATCH
+   — 앱 시작 · 다시 보일 때(visibilitychange) · online · 40초마다 GET → 비파괴 스마트 병합 → 더 나은 쪽 PUSH
+   — 저장 위치: /progress/<slot>/kv/<encodedKey> = { v, t }   (기본 slot = home-play 가족 공용)
+   — 테스트용: ?slot=test-xxxx 다른 슬롯, ?cloud=off 완전 끄기
+   ===================================================================== */
+const CloudSave = (function(){
+  const FB_BASE = 'https://home-play-2ee4d-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const DEFAULT_SLOT = 'home-play';
+  const META_KEY = '_cloud_v1';
+  const PUSH_DEBOUNCE = 1200;
+  const POLL_MS = 40000;
+  const RETRY_MIN = 4000, RETRY_MAX = 30000;
+  const SYNC_KEY_RE = /^(tm_|eh_|tmg_|asmr_|wrongBasket)/;
+  const NO_SYNC_RE = /(_mstamp_cap_toast|_preview)$/;
+  const BOOL_KEY_RE = /^(tm_step_|eh_step_|tm_ph5_ch_|tm_ph5_ex_|tm_blend_|tm_sw_|tm_story_|tm_code_|tmg_|eh_trace_)/;
+  const COUNTER_KEYS = { tm_parts:1, tm_mstamps:1, tm_mconv:1, tm_stamps:1, eh_rings:1, eh_stamps:1, eh_mission_stamps:1,
+    asmr_stamps:1, asmr_gems:1, asmr_taps:1, eh_hero_web_clears:1, eh_hero_dash_clears:1, eh_hero_dash_rings:1, eh_hero_rescues:1,
+    tm_phonics_best:1, tm_phv4_best:1, tm_wc_best:1, tm_math_best:1, tm_nds_best:1, eh_star_best:1, tm_phonics_day:1 };
+  const DATE_KEYS = { tm_last_study:1, eh_last_study:1, tm_phonics_day_date:1 };
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const MISSION_DAILY_CAP = 2, STAMP_CAP = 10;
+
+  const slot = resolveSlot();
+  const disabled = !slot;
+  let devId = '', tsMap = {}, dirty = {};
+  let phase = 'idle', lastSavedAt = 0, lastOkAt = 0, lastErr = '';
+  let busy = false, queued = false, manualWaiters = [];
+  let debounceT = 0, retryT = 0, retryDelay = RETRY_MIN, pollT = 0, relT = 0;
+  let inited = false;
+
+  function resolveSlot(){
+    try {
+      const q = new URLSearchParams(location.search || '');
+      const c = (q.get('cloud') || '').toLowerCase();
+      if (c === 'off' || c === '0' || c === 'false' || c === 'no') return null;
+      const s = q.get('slot');
+      if (s && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,30}$/.test(s)) return s;
+    } catch(e){}
+    return DEFAULT_SLOT;
+  }
+  function isSyncedKey(k){
+    if (!k || typeof k !== 'string' || k.charAt(0) === '_') return false;
+    if (k === 'sound_on' || k === 'coop_state' || k === 'coop_reward_date' || k === 'wrongBasketGrad') return false;
+    if (NO_SYNC_RE.test(k)) return false;
+    return SYNC_KEY_RE.test(k);
+  }
+  function encKey(k){ return String(k).replace(/%/g,'%25').replace(/\./g,'%2E').replace(/\$/g,'%24').replace(/#/g,'%23').replace(/\[/g,'%5B').replace(/\]/g,'%5D').replace(/\//g,'%2F'); }
+  function decKey(k){ return String(k).replace(/%2F/g,'/').replace(/%5D/g,']').replace(/%5B/g,'[').replace(/%23/g,'#').replace(/%24/g,'$').replace(/%2E/g,'.').replace(/%25/g,'%'); }
+
+  function numv(v){ const n = Number(v); return isFinite(n) ? n : NaN; }
+  function iv(v, d){ const n = parseInt(v, 10); return isNaN(n) ? (d || 0) : n; }
+  function parseObj(s){ try { const o = JSON.parse(s); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : null; } catch(e){ return null; } }
+  function parseArr(s){ try { const a = JSON.parse(s); return Array.isArray(a) ? a : null; } catch(e){ return null; } }
+  function isCounterKey(k){ return !!COUNTER_KEYS[k] || /^tm_ph5_best_(ch|ex)_/.test(k); }
+  function clampCounter(k, n){
+    if (k === 'tm_stamps' || k === 'eh_stamps') return Math.max(0, Math.min(STAMP_CAP, n));
+    if (k === 'tm_phonics_day') return Math.max(0, Math.min(30, n));
+    if (k === 'asmr_stamps') return Math.max(0, Math.min(99, n));
+    return Math.max(0, n);
+  }
+  function pickNewer(lv, lt, rv, rt){
+    if ((lt || 0) > (rt || 0)) return lv;
+    if ((rt || 0) > (lt || 0)) return rv;
+    return (String(lv) >= String(rv)) ? lv : rv;   /* 같은 시각이면 결정적 규칙 — 모든 기기가 같은 값으로 수렴 */
+  }
+  function clampMissionCount(n){ n = iv(n, 0); return Math.max(0, Math.min(MISSION_DAILY_CAP, n)); }
+  function mergeDailyLog(a, b){
+    const un = function(x, y){ const out = (Array.isArray(x) ? x : []).slice(); (Array.isArray(y) ? y : []).forEach(function(v){ if (out.indexOf(v) < 0) out.push(v); }); return out; };
+    const mx = function(x, y){ return Math.max(iv(x, 0), iv(y, 0)); };
+    return { date: a.date || b.date, correct: mx(a.correct, b.correct), parts: mx(a.parts, b.parts), rings: mx(a.rings, b.rings),
+      chapters: un(a.chapters, b.chapters), exams: un(a.exams, b.exams), steps: un(a.steps, b.steps),
+      basketHits: mx(a.basketHits, b.basketHits), basketGrads: mx(a.basketGrads, b.basketGrads),
+      cleared: !!(a.cleared || b.cleared), clearedAt: Math.max(iv(a.clearedAt, 0), iv(b.clearedAt, 0)) };
+  }
+  function mergeBasket(lv, rv){
+    const a = parseArr(lv), b = parseArr(rv);
+    if (!a || !b) return null;
+    const map = {};
+    [a, b].forEach(function(list){
+      list.forEach(function(x){
+        if (!x || !x.id) return;
+        const it = { id: String(x.id), streak: Math.max(0, iv(x.streak, 0)), misses: Math.max(0, iv(x.misses, 0)),
+          added: String(x.added || x.last || ''), last: String(x.last || x.added || ''),
+          lastAt: Math.max(0, Number(x.lastAt) || 0), grad: Math.max(0, Number(x.grad) || 0) };
+        const cur = map[it.id];
+        if (!cur) { map[it.id] = it; return; }
+        cur.streak = Math.max(cur.streak, it.streak);
+        cur.misses = Math.max(cur.misses, it.misses);
+        cur.added = (cur.added && it.added) ? (cur.added < it.added ? cur.added : it.added) : (cur.added || it.added);
+        cur.last = (cur.last && it.last) ? (cur.last > it.last ? cur.last : it.last) : (cur.last || it.last);
+        cur.lastAt = Math.max(cur.lastAt, it.lastAt);
+        cur.grad = Math.max(cur.grad, it.grad);
+      });
+    });
+    const out = [];
+    Object.keys(map).forEach(function(id){
+      const it = map[id];
+      /* 졸업(grad)이 마지막 오답·재등록(lastAt)보다 나중이면 숨김, 그 뒤 다시 틀렸으면 되살림 */
+      const hidden = it.grad > 0 && it.grad >= it.lastAt;
+      const o = { id: it.id, streak: hidden ? Math.max(2, it.streak) : it.streak, misses: it.misses, added: it.added, last: it.last };
+      if (it.lastAt) o.lastAt = it.lastAt;
+      if (hidden) o.grad = it.grad;
+      out.push(o);
+    });
+    out.sort(function(p, q){ return String(p.added).localeCompare(String(q.added)) || p.id.localeCompare(q.id); });
+    return JSON.stringify(out);
+  }
+  function mergeValue(k, lv, lt, rv, rt){
+    if (BOOL_KEY_RE.test(k)){
+      if (lv === '1' || rv === '1') return '1';
+      return pickNewer(lv, lt, rv, rt);
+    }
+    if (isCounterKey(k)){
+      const a = numv(lv), b = numv(rv);
+      if (!isNaN(a) && !isNaN(b)) return String(clampCounter(k, Math.max(a, b)));
+      if (!isNaN(a)) return String(clampCounter(k, a));
+      if (!isNaN(b)) return String(clampCounter(k, b));
+      return pickNewer(lv, lt, rv, rt);
+    }
+    if (DATE_KEYS[k]){
+      const a = String(lv || ''), b = String(rv || '');
+      return (a >= b) ? a : b;
+    }
+    if (k === 'tm_attendance_dates' || k === 'eh_attendance_dates'){
+      const a = parseArr(lv), b = parseArr(rv);
+      if (!a || !b) return pickNewer(lv, lt, rv, rt);
+      const set = {};
+      a.concat(b).forEach(function(d){ if (typeof d === 'string' && d) set[d] = 1; });
+      return JSON.stringify(Object.keys(set).sort());
+    }
+    if (/_mstamp_daily$/.test(k)){
+      const a = parseObj(lv), b = parseObj(rv);
+      if (!a || !b) return pickNewer(lv, lt, rv, rt);
+      const da = String(a.date || ''), db = String(b.date || '');
+      if (da !== db) return da > db ? JSON.stringify({ date: da, count: clampMissionCount(a.count) }) : JSON.stringify({ date: db, count: clampMissionCount(b.count) });
+      return JSON.stringify({ date: da, count: Math.max(clampMissionCount(a.count), clampMissionCount(b.count)) });
+    }
+    if (k === 'tm_today_log' || k === 'eh_today_log'){
+      const a = parseObj(lv), b = parseObj(rv);
+      if (!a || !b) return pickNewer(lv, lt, rv, rt);
+      const da = String(a.date || ''), db = String(b.date || '');
+      if (da !== db) return da > db ? JSON.stringify(a) : JSON.stringify(b);
+      return JSON.stringify(mergeDailyLog(a, b));
+    }
+    return pickNewer(lv, lt, rv, rt);
+  }
+
+  function loadMeta(){
+    let o = null;
+    try { o = JSON.parse(localStorage.getItem(META_KEY) || 'null'); } catch(e){ o = null; }
+    if (!o || typeof o !== 'object') o = {};
+    devId = (typeof o.dev === 'string' && o.dev) ? o.dev : ('d' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4));
+    tsMap = (o.ts && typeof o.ts === 'object') ? o.ts : {};
+    lastSavedAt = Number(o.lastSavedAt) || 0;
+    lastOkAt = Number(o.lastOkAt) || 0;
+  }
+  function saveMeta(){
+    try { localStorage.setItem(META_KEY, JSON.stringify({ dev: devId, slot: slot, ts: tsMap, lastSavedAt: lastSavedAt, lastOkAt: lastOkAt })); } catch(e){}
+  }
+  function collectLocal(){
+    const out = {};
+    try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (isSyncedKey(k)) out[k] = localStorage.getItem(k); } } catch(e){}
+    return out;
+  }
+  function setPhase(p){ if (phase === p) return; phase = p; updatePill(); }
+  function relTime(t){
+    if (!t) return '';
+    const sec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    if (sec < 10) return '방금 전';
+    if (sec < 60) return sec + '초 전';
+    const m = Math.floor(sec / 60);
+    if (m < 60) return m + '분 전';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + '시간 전';
+    return Math.floor(h / 24) + '일 전';
+  }
+  function statusText(){
+    if (disabled) return '기기에만 저장';
+    if (phase === 'saving') return '⏳ 저장 중…';
+    if (phase === 'offline') return '📴 기기 저장 (오프라인)';
+    if (phase === 'saved') return '☁️ 자동 저장됨 · ' + (relTime(lastSavedAt) || '방금 전');
+    return '☁️ 자동 저장 준비';
+  }
+  function updatePill(){
+    try {
+      const pill = document.getElementById('cloud-pill');
+      if (pill){
+        pill.hidden = disabled;
+        pill.dataset.phase = phase;
+        const t = document.getElementById('cloud-pill-txt');
+        if (t) t.textContent = statusText();
+      }
+      const ss = document.getElementById('cloud-sheet-state');
+      if (ss) ss.textContent = statusText();
+    } catch(e){}
+  }
+
+  async function fbGet(){
+    const url = FB_BASE + '/progress/' + encodeURIComponent(slot) + '/kv.json?t=' + Date.now();
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('GET HTTP ' + res.status);
+    const txt = await res.text();
+    if (!txt || txt === 'null') return {};
+    let j = null; try { j = JSON.parse(txt); } catch(e){ throw new Error('GET JSON'); }
+    return (j && typeof j === 'object') ? j : {};
+  }
+  async function fbPatch(patch){
+    /* ⚠️ Firebase REST PATCH는 최상위 키만 병합하고 그 아래 객체는 통째로 바꾼다.
+       그래서 kv 한 덩어리를 PATCH하면 다른 키가 날아간다 → /kv.json 레벨에서 바뀐 키만 PATCH! */
+    const body = {};
+    Object.keys(patch).forEach(function(k){ body[encKey(k)] = { v: String(patch[k].v), t: patch[k].t }; });
+    const url = FB_BASE + '/progress/' + encodeURIComponent(slot) + '/kv.json';
+    const res = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+    if (!res.ok) throw new Error('PATCH HTTP ' + res.status);
+    const txt = await res.text();
+    try {
+      await fetch(FB_BASE + '/progress/' + encodeURIComponent(slot) + '/meta.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updatedAt: Date.now(), by: devId, app: 'home-play-study' }), cache: 'no-store' });
+    } catch(e){}
+    return txt;
+  }
+
+  async function cycle(manual){
+    if (disabled) return { ok: false, skipped: true };
+    if (busy){
+      queued = true;
+      if (manual) return new Promise(function(resolve){ manualWaiters.push(resolve); });
+      return { ok: false, busy: true };
+    }
+    if (debounceT){ clearTimeout(debounceT); debounceT = 0; }
+    if (retryT){ clearTimeout(retryT); retryT = 0; }
+    busy = true;
+    const result = { ok: false, adopted: 0, pushed: 0, error: '' };
+    try {
+      if (navigator.onLine === false) throw new Error('offline');
+      const now = Date.now();
+      const local = collectLocal();
+      const snapTs = {};
+      Object.keys(local).forEach(function(k){ snapTs[k] = Number(tsMap[k]) || 0; });
+      const remoteRaw = await fbGet();
+      const remote = {};
+      Object.keys(remoteRaw).forEach(function(ek){
+        const e = remoteRaw[ek];
+        if (!e || typeof e !== 'object' || typeof e.v !== 'string') return;
+        const k = decKey(ek);
+        if (!isSyncedKey(k)) return;
+        remote[k] = { v: e.v, t: Number(e.t) || 0 };
+      });
+      const allKeys = {};
+      Object.keys(local).forEach(function(k){ allKeys[k] = 1; });
+      Object.keys(remote).forEach(function(k){ allKeys[k] = 1; });
+      const order = Object.keys(allKeys);
+      const patch = {};
+      for (let i = 0; i < order.length; i++){
+        const k = order[i];
+        const hasL = Object.prototype.hasOwnProperty.call(local, k);
+        const hasR = Object.prototype.hasOwnProperty.call(remote, k);
+        const lv = hasL ? local[k] : null;
+        const rv = hasR ? remote[k].v : null;
+        const lt = hasL ? snapTs[k] : 0;
+        const rt = hasR ? remote[k].t : 0;
+        let mv, mt;
+        if (!hasL){ mv = rv; mt = rt || now; }
+        else if (!hasR){ mv = lv; mt = lt || now; }
+        else {
+          if (k === 'wrongBasket') mv = mergeBasket(lv, rv);
+          else mv = mergeValue(k, lv, lt, rv, rt);
+          if (mv === null || mv === undefined) mv = pickNewer(lv, lt, rv, rt);
+          mt = Math.max(lt, rt) || now;
+        }
+        /* 동기화 중에 아이가 또 눌러서 바뀐 키는 건드리지 않는다 (다음 차례에 최신값으로 다시 병합) */
+        const curVal = localStorage.getItem(k);
+        const curTs = Number(tsMap[k]) || 0;
+        const changedInFlight = (curVal !== lv) || (curTs !== lt);
+        if (changedInFlight){ dirty[k] = true; continue; }
+        if (mv !== lv){
+          try { if (mv === null || mv === undefined) localStorage.removeItem(k); else localStorage.setItem(k, mv); } catch(e){}
+          if (mv === null || mv === undefined) delete tsMap[k]; else tsMap[k] = mt;
+          result.adopted++; result.adoptedKeys = (result.adoptedKeys || 0) + 1;
+        }
+        if (mv !== rv && mv !== null && mv !== undefined) patch[k] = { v: mv, t: mt };
+      }
+      saveMeta();
+      if (result.adopted) applyAdoptedToUi();
+      const pk = Object.keys(patch);
+      if (pk.length){
+        await fbPatch(patch);
+        pk.forEach(function(k){
+          const t = patch[k].t;
+          const curTsNow = Number(tsMap[k]) || 0;
+          const curValNow = localStorage.getItem(k);
+          if (curValNow === patch[k].v && curTsNow <= t){ tsMap[k] = t; delete dirty[k]; }
+          else if (curValNow === patch[k].v){ tsMap[k] = Math.max(curTsNow, t); if (curTsNow === t) delete dirty[k]; }
+        });
+        result.pushed = pk.length;
+      } else {
+        Object.keys(dirty).forEach(function(k){
+          if ((Number(tsMap[k]) || 0) === snapTs[k] && localStorage.getItem(k) === (Object.prototype.hasOwnProperty.call(remote, k) ? remote[k].v : null)) delete dirty[k];
+        });
+      }
+      lastSavedAt = Date.now(); lastOkAt = Date.now(); lastErr = ''; retryDelay = RETRY_MIN;
+      saveMeta();
+      phase = 'saved'; updatePill();
+      result.ok = true;
+    } catch(err){
+      lastErr = String((err && err.message) || err);
+      result.error = lastErr;
+      setPhase('offline');
+      scheduleRetry();
+    } finally {
+      busy = false;
+      const waiters = manualWaiters.splice(0);
+      waiters.forEach(function(fn){ try { fn(result); } catch(e){} });
+      if (queued){ queued = false; schedulePush(350); }
+      else if (result.ok && Object.keys(dirty).length) schedulePush(500);
+    }
+    return result;
+  }
+
+  function onLocalSet(k, v){
+    if (disabled || !isSyncedKey(k)) return;
+    try {
+      const t = Math.max(Date.now(), (Number(tsMap[k]) || 0) + 1);
+      tsMap[k] = t;
+      dirty[k] = true;
+      saveMeta();
+      if (!busy) setPhase('saving');
+      schedulePush(PUSH_DEBOUNCE);
+    } catch(e){}
+  }
+  function schedulePush(ms){
+    if (disabled) return;
+    if (debounceT) clearTimeout(debounceT);
+    debounceT = setTimeout(function(){ debounceT = 0; cycle(); }, ms);
+  }
+  function scheduleRetry(){
+    if (disabled || retryT) return;
+    retryT = setTimeout(function(){ retryT = 0; cycle(); }, retryDelay);
+    retryDelay = Math.min(RETRY_MAX, Math.round(retryDelay * 1.6));
+  }
+  function reloadStateFromLS(){
+    try {
+      S.tm.parts = LS.num('tm_parts');
+      S.tm.stamps = clamp(LS.num('tm_stamps'), 0, 10);
+      S.tm.last = LS.get('tm_last_study', '');
+      S.tm.mstamps = LS.num('tm_mstamps');
+      S.tm.mconv = LS.num('tm_mconv', Math.floor(S.tm.parts / 5));
+      S.eh.rings = LS.num('eh_rings');
+      S.eh.stamps = clamp(LS.num('eh_stamps'), 0, 10);
+      S.eh.last = LS.get('eh_last_study', '');
+    } catch(e){}
+  }
+  function applyAdoptedToUi(){
+    reloadStateFromLS();
+    try { if (typeof refreshHome === 'function') refreshHome(); } catch(e){}
+    try { if (typeof refreshTaemin === 'function') refreshTaemin(); } catch(e){}
+    try { if (typeof renderEunho === 'function') renderEunho(); } catch(e){}
+    try { if (typeof refreshTodayLogSheet === 'function') refreshTodayLogSheet(); } catch(e){}
+    updatePill();
+  }
+
+  function buildBackup(){
+    const local = collectLocal();
+    const keys = {};
+    Object.keys(local).forEach(function(k){ keys[k] = { v: local[k], t: Number(tsMap[k]) || Date.now() }; });
+    return { app: 'home-play-study', format: 1, exportedAt: new Date().toISOString(), slot: slot || 'local', keys: keys };
+  }
+  function exportBackup(){
+    const data = buildBackup();
+    const name = 'home-play-backup-' + todayStr() + '.json';
+    try {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ try { URL.revokeObjectURL(url); } catch(e){} try { a.remove(); } catch(e){} }, 1800);
+    } catch(e){}
+    return name;
+  }
+  function importBackupObj(o){
+    const raw = (o && o.keys && typeof o.keys === 'object') ? o.keys : null;
+    if (!raw) return { ok: false, applied: 0, msg: '백업 파일 형식이 아니에요' };
+    const now = Date.now();
+    const entries = [];
+    Object.keys(raw).forEach(function(k){
+      if (!isSyncedKey(k)) return;
+      const e = raw[k];
+      const v = (e && typeof e === 'object' && typeof e.v === 'string') ? e.v : (typeof e === 'string' ? e : null);
+      if (v === null) return;
+      entries.push({ k: k, v: v, t: (e && typeof e.t === 'number') ? e.t : 0 });
+    });
+    let applied = 0;
+    entries.forEach(function(it){
+      const cur = localStorage.getItem(it.k);
+      const curT = Number(tsMap[it.k]) || 0;
+      let mv;
+      if (cur === null) mv = it.v;
+      else if (it.k === 'wrongBasket') mv = mergeBasket(cur, it.v) || it.v;
+      else mv = mergeValue(it.k, cur, curT, it.v, it.t) || it.v;
+      if (mv !== cur){
+        try { localStorage.setItem(it.k, mv); } catch(e){}
+        tsMap[it.k] = Math.max(now, curT + 1, it.t + 1);
+        dirty[it.k] = true;
+        applied++;
+      }
+    });
+    saveMeta();
+    if (applied) applyAdoptedToUi();
+    if (applied) schedulePush(300); else if (!busy && !disabled) cycle();
+    return { ok: true, applied: applied };
+  }
+  function importBackupText(txt){
+    let o = null; try { o = JSON.parse(txt); } catch(e){ return { ok: false, applied: 0, msg: '백업 파일을 읽을 수 없어요' }; }
+    return importBackupObj(o);
+  }
+
+  function init(){
+    if (inited) return; inited = true;
+    loadMeta();
+    if (typeof window !== 'undefined') window.CLOUD_HOOK = onLocalSet;
+    if (disabled){ updatePill(); return; }
+    window.addEventListener('online', function(){ retryDelay = RETRY_MIN; if (retryT){ clearTimeout(retryT); retryT = 0; } cycle(); });
+    window.addEventListener('offline', function(){ setPhase('offline'); });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) cycle(); });
+    window.addEventListener('pageshow', function(){ cycle(); });
+    window.addEventListener('focus', function(){ if (!busy) cycle(); });
+    pollT = setInterval(function(){ if (!document.hidden && !busy && navigator.onLine !== false) cycle(); }, POLL_MS);
+    relT = setInterval(function(){ if (phase === 'saved') updatePill(); }, 15000);
+    updatePill();
+    setTimeout(function(){ cycle(); }, 150);
+  }
+  function refreshSoon(){
+    if (disabled) return;
+    if (busy){ queued = true; return; }
+    if (debounceT){ clearTimeout(debounceT); debounceT = 0; }
+    cycle();
+  }
+  function syncNow(){
+    if (disabled) return Promise.resolve({ ok: false, skipped: true });
+    retryDelay = RETRY_MIN;
+    return cycle(true);
+  }
+
+  return {
+    init: init, syncNow: syncNow, refreshSoon: refreshSoon, onLocalSet: onLocalSet,
+    exportBackup: exportBackup, importBackupText: importBackupText, importBackupObj: importBackupObj, buildBackup: buildBackup,
+    isSyncedKey: isSyncedKey, statusText: statusText, refreshPill: updatePill,
+    get phase(){ return phase; }, get lastSavedAt(){ return lastSavedAt; }, get lastError(){ return lastErr; }, get slot(){ return slot; },
+    get disabled(){ return disabled; }, get busy(){ return busy; }, get pending(){ return Object.keys(dirty).length; }, get ts(){ return tsMap; }, get device(){ return devId; }
+  };
+})();
+try { window.__cloud = CloudSave; if (!window.CLOUD_HOOK) window.CLOUD_HOOK = CloudSave.onLocalSet; } catch(e){}
+
+/* =====================================================================
    18) 시작 · 전역 이벤트 연결
    ===================================================================== */
 (function init(){
@@ -14196,10 +14726,56 @@ function openCoopMap(){
     if (document.hidden){ Sound.stopVoice(); Sound.stopSpeak(); Sound.stopMelody(); }
   });
 
+  /* ☁️ 클라우드 상태 알약 · 백업 · 수동 동기화 버튼 */
+  const cp = $('#cloud-pill');
+  if (cp) cp.addEventListener('click', function(){ Sound.play('click'); openTodayLog(); });
+  document.addEventListener('click', function(e){
+    const cs = e.target.closest('[data-cloud-sync]');
+    if (cs){
+      Sound.play('click');
+      cs.disabled = true; cs.textContent = '⏳ 동기화 중…';
+      CloudSave.syncNow().then(function(r){
+        if (r && r.ok) toast('☁️ 클라우드와 동기화했어요!', 2000);
+        else toast('📴 지금은 인터넷 연결이 없어요. 기기에 저장해 두었어요.', 2400);
+        try { refreshTodayLogSheet(); } catch(err){}
+        try { CloudSave.refreshPill(); } catch(err){}
+      });
+      return;
+    }
+    const cb = e.target.closest('[data-cloud-backup]');
+    if (cb){
+      Sound.play('click');
+      const name = CloudSave.exportBackup();
+      toast('💾 백업 파일을 저장했어요! (' + name + ')', 2600);
+      return;
+    }
+    const cr = e.target.closest('[data-cloud-restore]');
+    if (cr){ Sound.play('click'); const fi = $('#cloud-restore-file'); if (fi){ fi.value = ''; fi.click(); } return; }
+  });
+  const crf = $('#cloud-restore-file');
+  if (crf) crf.addEventListener('change', function(){
+    const f = crf.files && crf.files[0];
+    if (!f) return;
+    try {
+      const rd = new FileReader();
+      rd.onload = function(){
+        let r = null;
+        try { r = CloudSave.importBackupText(String(rd.result || '')); } catch(err){ r = null; }
+        if (r && r.ok) toast('📂 백업을 불러왔어요! 기록을 안전하게 합쳤어요' + (r.applied ? ' (' + r.applied + '개 항목)' : ''), 2600);
+        else toast('앗, 백업 파일을 읽지 못했어요. 우리 집 놀이 공부방에서 저장한 파일인지 확인해 주세요.', 2800);
+        try { refreshTodayLogSheet(); } catch(err){}
+      };
+      rd.onerror = function(){ toast('앗, 파일을 읽지 못했어요.', 2200); };
+      rd.readAsText(f);
+    } catch(err){ toast('앗, 파일을 읽지 못했어요.', 2200); }
+    crf.value = '';
+  });
+
   updateSoundUI();
   refreshHome();
   refreshTaemin();
   renderEunho();
+  try { CloudSave.init(); } catch(e){}
 })();
 </script>
 </body>
