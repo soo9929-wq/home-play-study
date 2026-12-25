@@ -1572,6 +1572,7 @@ img{max-width:100%;display:block;}
 .eh-mstamp .ems-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .eh-mstamp .ems-badge{font-family:"Jua",sans-serif;font-size:16px;color:#7a3a00;background:linear-gradient(180deg,#fff3b0,#ffcf33);border-radius:99px;padding:5px 12px;box-shadow:0 3px 0 #c08a00;white-space:nowrap;}
 .eh-mstamp .ems-next{font-size:13px;font-weight:800;color:#1f6a2d;line-height:1.3;word-break:keep-all;}
+.eh-mstamp .ems-today{font-family:"Jua",sans-serif;font-size:12.5px;color:#7a3a00;background:#fff3b0;border-radius:99px;padding:4px 10px;white-space:nowrap;box-shadow:inset 0 0 0 1.5px #ffcf33;}
 .ems-gifts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:9px;}
 .ems-gift{background:#fff;border-radius:16px;padding:7px 6px 8px;box-shadow:0 3px 0 #d8e6c8;display:flex;flex-direction:column;gap:3px;min-width:0;text-align:center;}
 .ems-gift b{font-family:"Jua",sans-serif;font-weight:400;font-size:12.5px;color:#2a3a6b;line-height:1.15;word-break:keep-all;}
@@ -2287,25 +2288,24 @@ function tmPart(n){
   S.tm.parts += n; LS.set('tm_parts', S.tm.parts);
   LS.set('tm_last_study', todayStr()); S.tm.last = todayStr();
   const gotAtt = attendanceToday('tm'); /* 출석 도장은 하루에 딱 1개 */
-  /* 부품 5개 → 🏅 미션 도장 1개 (미니게임 해금 10/20/30/40개는 이 미션 도장으로!) */
+  /* 부품 5개 → 🏅 미션 도장 1개 (미니게임 해금 10/20/40/70/90개는 이 미션 도장으로!)
+     · v8: 부품은 상한 없이 계속 쌓이고, 미션 도장만 하루 최대 2개 (awardMissionStamp) */
   const conv = Math.floor(S.tm.parts / 5) - (S.tm.mconv || 0);
-  let gotM = 0, newly = [];
+  let r = null;
   if (conv > 0){
-    gotM = conv;
     S.tm.mconv = Math.floor(S.tm.parts / 5); LS.set('tm_mconv', S.tm.mconv);
-    const before = S.tm.mstamps || 0;
-    S.tm.mstamps = before + gotM; LS.set('tm_mstamps', S.tm.mstamps);
-    newly = tmGamesJustUnlocked(before, S.tm.mstamps);
+    r = awardMissionStamp('tm', conv, { why: '부품 5개' });
   }
   dailyAddNum('tm', 'correct', n); dailyAddNum('tm', 'parts', n);
   const msgs = [];
-  if (gotM) msgs.push('🏅 미션 도장 +' + gotM + ' (도장 ' + S.tm.mstamps + '개)');
-  if (newly.length) msgs.push(newly.join(', ') + ' 열림! 🔓');
+  if (r && r.granted > 0) msgs.push('🏅 미션 도장 +' + r.granted + ' (도장 ' + r.total + '개 · 오늘 ' + r.today + '/2개)');
+  if (r && r.capped) msgs.push('오늘 미션 도장 ' + r.today + '/2개 완료!');
+  if (r && r.newly.length) msgs.push(r.newly.join(', ') + ' 열림! 🔓');
   if (gotAtt){
     showStampPop('출석 도장 ' + S.tm.stamps + '개 째! (하루 1개)' + (msgs.length ? ' · ' + msgs.join(' · ') : ''), '짝짝짝! 오늘 출석 도장!');
   } else if (msgs.length){
-    showStampPop(msgs.join(' · '), newly.length ? '🎉 새 미니게임이 열렸어요!' : '🏅 미션 도장을 받았어!');
-  } else if (!attToastShown.tm){
+    showStampPop(msgs.join(' · '), (r && r.newly.length) ? '🎉 새 미니게임이 열렸어요!' : ((r && r.granted > 0) ? '🏅 미션 도장을 받았어!' : '오늘 미션 도장 2개 완료! 🎉'));
+  } else if (!attToastShown.tm && !(r && r.capToastShown)){
     attToastShown.tm = true; toast('오늘 출석 도장 완료! 추가 부품·미션 도장은 차곡차곡 적립돼 🌟', 1900);
   }
   refreshTaemin(); refreshHome();
@@ -2316,30 +2316,32 @@ function ehRing(n){
   LS.set('eh_last_study', todayStr()); S.eh.last = todayStr();
   const gotAtt = attendanceToday('eh'); /* 출석 도장은 하루에 딱 1개 */
   dailyAddNum('eh', 'correct', n); dailyAddNum('eh', 'rings', n);
-  /* v7: 황금 링을 얻을 때마다 🏅 은호 미션 도장도 하나씩! (출석 도장과 완전히 별개) */
-  const beforeMs = ehMissionStamps();
-  const afterMs = beforeMs + n;
-  ehMissionStampSet(afterMs);
-  const newly = ehGiftsJustUnlocked(beforeMs, afterMs);
-  const msTxt = '🏅 은호 미션 도장 +' + n + ' (도장 ' + afterMs + '개)' + (newly.length ? ' → ' + newly.join(', ') + ' 열림! 🔓' : '');
-  if (gotAtt){ Sound.play('ring'); showStampPop('출석 도장 ' + S.eh.stamps + '개 째! (하루 1개) · ' + msTxt, newly.length ? '🎉 새 선물이 열렸어요!' : '짝짝짝! 오늘 출석 도장!'); }
-  else if (newly.length){ Sound.play('fanfare'); showStampPop(msTxt, '🎉 새 선물이 열렸어요!'); }
-  else if (!attToastShown.eh){ attToastShown.eh = true; Sound.play('ring'); toast('오늘 출석 도장 완료! ' + msTxt + ' 🌟', 1900); }
+  /* v7: 황금 링을 얻을 때마다 🏅 은호 미션 도장도 하나씩! (출석 도장과 완전히 별개)
+     · v8: 황금 링은 상한 없이 계속 쌓이고, 미션 도장만 하루 최대 2개 (awardMissionStamp) */
+  const r = awardMissionStamp('eh', n, { why: '황금 링' });
+  const msTxt = r.granted > 0
+    ? ('🏅 은호 미션 도장 +' + r.granted + ' (도장 ' + r.total + '개 · 오늘 ' + r.today + '/2개)' + (r.newly.length ? ' → ' + r.newly.join(', ') + ' 열림! 🔓' : ''))
+    : (r.capped ? '오늘 미션 도장 2/2개 완료! 황금 링은 계속 쌓여요' : '');
+  if (gotAtt){ Sound.play('ring'); showStampPop('출석 도장 ' + S.eh.stamps + '개 째! (하루 1개)' + (msTxt ? ' · ' + msTxt : ''), r.newly.length ? '🎉 새 선물이 열렸어요!' : '짝짝짝! 오늘 출석 도장!'); }
+  else if (r.newly.length){ Sound.play('fanfare'); showStampPop(msTxt, '🎉 새 선물이 열렸어요!'); }
+  else if (r.capToastShown){ Sound.play('ring'); /* 상한 토스트는 awardMissionStamp가 띄움 — 덮지 않는다 */ }
+  else if (!attToastShown.eh && msTxt){ attToastShown.eh = true; Sound.play('ring'); toast('오늘 출석 도장 완료! ' + msTxt + ' 🌟', 1900); }
+  else if (!attToastShown.eh){ attToastShown.eh = true; Sound.play('ring'); toast('오늘 출석 도장 완료! 🌟', 1900); }
   else { Sound.play('ring'); }
   renderEunho(); refreshHome();
 }
 /* =====================================================================
    4-B) v5.1 — 출석 도장 하루 1개 · 부품 해금 허들 · 오늘 미션 & 엄마한테 자랑하기
    ===================================================================== */
-/* 미니게임 해금: 🏅 미션 도장 10 → 20 → 30 → 40 (10개 단위!)
+/* 미니게임 해금: 🏅 미션 도장 10 → 20 → 40 → 70 → 90 (v8: 70·90개로 더 높게!)
    · 출석 도장(⭐ 하루 1개)과는 완전히 따로!
-   · 미션 도장은 부품 5개 = 1개, 챕터 통과 +2, 3챕터 시험 통과 +3, 미니게임/워밍업 완료 +1 */
+   · 미션 도장은 하루 최대 2개! (v8 상한 — 부품 5개 = 1개, 챕터 통과 +2, 3챕터 시험 통과 +3, 미니게임/워밍업 완료 +1) */
 const TM_GAMES = [
   { id:'fw', emoji:'🎆', name:'불꽃놀이 축제 v2', need:10 },
   { id:'blocks', emoji:'🧱', name:'블록 월드 짓기', need:20 },
-  { id:'nds', emoji:'🌋', name:'자연재해 서바이벌', need:30 },
-  { id:'show', emoji:'🏰', name:'카라쿠리 12시 쇼', need:40 },
-  { id:'cosmic', emoji:'🌌', name:'우주 별빛 천문 시계탑', need:50 }
+  { id:'nds', emoji:'🌋', name:'자연재해 서바이벌', need:40 },
+  { id:'show', emoji:'🏰', name:'카라쿠리 12시 쇼', need:70 },
+  { id:'cosmic', emoji:'🌌', name:'우주 별빛 천문 시계탑', need:90 }
 ];
 const DAILY_KEY = { tm:'tm_today_log', eh:'eh_today_log' };
 const DAILY_GOAL = { tm:8, eh:5 };
@@ -2372,6 +2374,59 @@ function attendanceToday(child){ /* 출석 도장은 하루에 딱 1개! (날짜
 })();
 const attToastShown = { tm:false, eh:false };
 
+/* ---- 🏅 미션 도장 하루 상한: 태민·은호 모두 하루 최대 2개 (기기 날짜 YYYY-MM-DD 기준) ----
+   · 부품(태민)·황금 링(은호)·학습 진행·챕터 해금은 상한 없이 그대로 쌓이고, 오직 "미션 도장"만 하루 2개!
+   · 모든 미션 도장 지급은 awardMissionStamp(who, delta) 한 곳을 통해서만 한다. */
+const MISSION_STAMP_DAILY_MAX = 2;
+const MISSION_STAMP_CAP_MSG = '오늘 미션 도장 2개 완료! 🎉 내일 또 모으자! (부품/링은 계속 쌓여요)';
+function mstampDailyKey(who){ return (who === 'eh' ? 'eh' : 'tm') + '_mstamp_daily'; }
+function mstampDailyGet(who){
+  const today = todayStr();
+  let o = null;
+  try { o = JSON.parse(LS.get(mstampDailyKey(who), 'null')); } catch(e){ o = null; }
+  if (!o || typeof o !== 'object' || o.date !== today) return { date: today, count: 0 };
+  const c = parseInt(o.count, 10);
+  return { date: today, count: Math.max(0, Math.min(MISSION_STAMP_DAILY_MAX, isNaN(c) ? 0 : c)) };
+}
+function mstampDailySave(who, o){ LS.set(mstampDailyKey(who), JSON.stringify({ date: o.date, count: o.count })); }
+function mstampDailyCount(who){ return mstampDailyGet(who).count; }
+function mstampTodayText(who){ return '오늘 미션 도장 ' + mstampDailyCount(who) + '/' + MISSION_STAMP_DAILY_MAX + '개'; }
+function mstampCapToastOnce(who){
+  const k = who + '_mstamp_cap_toast';
+  if (LS.get(k, '') === todayStr()) return false;
+  LS.set(k, todayStr());
+  return true;
+}
+function awardMissionStamp(who, delta, opts){
+  opts = opts || {};
+  who = (who === 'eh') ? 'eh' : 'tm';
+  delta = Math.max(0, Math.round(delta == null ? 1 : delta));
+  const daily = mstampDailyGet(who);
+  const left = Math.max(0, MISSION_STAMP_DAILY_MAX - daily.count);
+  const granted = Math.min(delta, left);
+  const before = (who === 'tm') ? (S.tm.mstamps || 0) : ehMissionStamps();
+  let after = before, newly = [];
+  if (granted > 0){
+    after = before + granted;
+    if (who === 'tm'){
+      S.tm.mstamps = after; LS.set('tm_mstamps', after);
+      newly = tmGamesJustUnlocked(before, after);
+    } else {
+      ehMissionStampSet(after);
+      newly = ehGiftsJustUnlocked(before, after);
+    }
+    daily.count += granted;
+  }
+  mstampDailySave(who, daily);
+  const capped = granted < delta;
+  let capToastShown = false;
+  if (capped && !opts.quietCap && mstampCapToastOnce(who)){
+    capToastShown = true;
+    try { toast(MISSION_STAMP_CAP_MSG, 2600); } catch(e){}
+  }
+  return { who: who, requested: delta, granted: granted, capped: capped, before: before, total: after, newly: newly, today: daily.count, left: Math.max(0, MISSION_STAMP_DAILY_MAX - daily.count), capToastShown: capToastShown, why: opts.why || '' };
+}
+
 /* ---- 태민 미니게임 해금: 부품을 많이 모아야 열린다 (또는 출석 일수 + 부품) ---- */
 function tmGameInfo(g){
   const stamps = S.tm.mstamps || 0;
@@ -2391,15 +2446,14 @@ function tmGamesJustUnlocked(before, after){
   return out;
 }
 function tmMissionStampAdd(n, why){
-  n = n || 1;
-  const before = S.tm.mstamps || 0;
-  S.tm.mstamps = before + n; LS.set('tm_mstamps', S.tm.mstamps);
-  const newly = tmGamesJustUnlocked(before, S.tm.mstamps);
-  const nxT = TM_GAMES.find(function(g){ return g.need > S.tm.mstamps; });
-  const txt = '🏅 미션 도장 +' + n + (why ? ' (' + why + ')' : '') + ' · 도장 ' + S.tm.mstamps + '개' + (newly.length ? ' → ' + newly.join(', ') + ' 열림! 🔓' : (nxT ? ' (다음 게임까지 ' + (nxT.need - S.tm.mstamps) + '개)' : ''));
-  showStampPop(txt, newly.length ? '🎉 새 미니게임이 열렸어요!' : '🏅 미션 도장을 받았어!');
+  const r = awardMissionStamp('tm', n == null ? 1 : n, { why: why });
+  if (r.granted > 0){
+    const nxT = TM_GAMES.find(function(g){ return g.need > r.total; });
+    const txt = '🏅 미션 도장 +' + r.granted + (why ? ' (' + why + ')' : '') + ' · 도장 ' + r.total + '개 (오늘 ' + r.today + '/2개)' + (r.newly.length ? ' → ' + r.newly.join(', ') + ' 열림! 🔓' : (nxT ? ' (다음 게임까지 ' + (nxT.need - r.total) + '개)' : '')) + (r.capped ? ' · 오늘 미션 도장 2/2개 완료!' : '');
+    showStampPop(txt, r.newly.length ? '🎉 새 미니게임이 열렸어요!' : '🏅 미션 도장을 받았어!');
+  }
   refreshTaemin(); refreshHome();
-  return S.tm.mstamps;
+  return r.total;
 }
 /* v4에서 넘어온 기록: 예전 도장을 미션 도장으로 이어받는다 */
 (function mstampMigrate(){
@@ -2539,11 +2593,12 @@ function childTodaySummaryHTML(child){
     lines.push('오늘 한 활동: ' + (o.steps.length ? o.steps.map(stepName).join(', ') : '없음'));
     lines.push('오답 바구니: ' + ((typeof ph5BasketCount === 'function') ? ph5BasketCount() : 0) + '개 남음 · 오늘 복습 성공 ' + (o.basketHits || 0) + '번 · 졸업 ' + (o.basketGrads || 0) + '개');
     lines.push('오늘 모은 부품: +' + (o.parts || 0) + '개 (전체 ' + S.tm.parts + '개)');
-    lines.push('미션 도장: ' + (S.tm.mstamps || 0) + '개 · 다음 미니게임까지 ' + ((function(){ const nx = TM_GAMES.find(function(g){ return (S.tm.mstamps || 0) < g.need; }); return nx ? (nx.need - (S.tm.mstamps || 0)) + '개 (' + nx.emoji + ' ' + nx.name + ')' : '모두 열림! 🏆'; })()));
+    lines.push('미션 도장: ' + (S.tm.mstamps || 0) + '개 · ' + mstampTodayText('tm') + ' · 다음 미니게임까지 ' + ((function(){ const nx = TM_GAMES.find(function(g){ return (S.tm.mstamps || 0) < g.need; }); return nx ? (nx.need - (S.tm.mstamps || 0)) + '개 (' + nx.emoji + ' ' + nx.name + ')' : '모두 열림! 🏆'; })()));
   } else {
     lines.push('오늘 해본 놀이·활동: ' + (o.steps.length ? o.steps.map(stepName).join(', ') : '없음'));
     lines.push('오늘 맞힌 것: ' + (o.correct || 0) + '개');
     lines.push('오늘 모은 황금 링: +' + (o.rings || 0) + '개 (전체 ' + S.eh.rings + '개)');
+    lines.push('미션 도장: ' + ehMissionStamps() + '개 · ' + mstampTodayText('eh') + ' · 다음 선물까지 ' + ((function(){ const nx = EH_GIFTS.find(function(g){ return ehMissionStamps() < g.need; }); return nx ? (nx.need - ehMissionStamps()) + '개 (' + nx.emoji + ' ' + nx.name + ')' : '모두 열림! 🏆'; })()));
   }
   return '<div class="log-child"><div class="lc-head"><b>' + name + '</b><span>' + (o.cleared ? '🎉 오늘 미션 클리어!' : '아직 미션 전') + '</span></div>' +
     '<div class="lc-att">' + att + '</div>' +
@@ -2552,7 +2607,7 @@ function childTodaySummaryHTML(child){
 function openTodayLog(){
   try { Sound.play('click'); } catch(e){}
   const html = childTodaySummaryHTML('tm') + childTodaySummaryHTML('eh') +
-    '<p class="log-note">출석 도장은 하루에 1개만 받아요. 아이가 화면에서 [💌 엄마한테 자랑하기]를 누르면 카카오톡·문자로 오늘의 기록을 바로 보낼 수 있어요.</p>' +
+    '<p class="log-note">출석 도장은 하루에 1개, 미션 도장은 하루에 2개까지 받아요. (부품·황금 링은 상한 없이 계속 쌓여요) 아이가 화면에서 [💌 엄마한테 자랑하기]를 누르면 카카오톡·문자로 오늘의 기록을 바로 보낼 수 있어요.</p>' +
     '<div class="sheet-btn-row"><button class="btn3d pink sm push" data-share="tm">💌 태민 자랑 메시지 보내기</button><button class="btn3d pink sm push" data-share="eh">💌 은호 자랑 메시지 보내기</button></div>';
   openSheet('📋 오늘 기록 (엄마용)', html);
 }
@@ -2699,7 +2754,7 @@ function refreshTaemin(){
   $('#tm-pbar').style.width = (modP / 5 * 100) + '%';
   $('#tm-pnum').textContent = S.tm.parts + '개';
   const nextGameT = TM_GAMES.find(function(g){ return !tmGameInfo(g).ok; });
-  const nextStampInfo = nextGameT ? (' · 🏅 미션 도장 ' + (S.tm.mstamps || 0) + '/' + nextGameT.need + '개 (다음 게임까지 ' + (nextGameT.need - (S.tm.mstamps || 0)) + '개)') : ' · 🏅 미션 도장 ' + (S.tm.mstamps || 0) + '개';
+  const nextStampInfo = (nextGameT ? (' · 🏅 미션 도장 ' + (S.tm.mstamps || 0) + '/' + nextGameT.need + '개 (다음 게임까지 ' + (nextGameT.need - (S.tm.mstamps || 0)) + '개)') : ' · 🏅 미션 도장 ' + (S.tm.mstamps || 0) + '개') + ' · ' + mstampTodayText('tm');
   let bh = '';
   for (let i = 0; i < 10; i++) bh += '<span class="stamp ' + (i < S.tm.stamps ? 'on' : '') + '">' + (i < S.tm.stamps ? '⭐' : '') + '</span>';
   $('#tm-board').innerHTML = bh;
@@ -6793,7 +6848,7 @@ function renderEunho(){
   let bh = '';
   for (let i = 0; i < 10; i++) bh += '<span class="stamp ' + (i < S.eh.stamps ? 'on' : '') + '">' + (i < S.eh.stamps ? '⭐' : '') + '</span>';
   $('#eh-board').innerHTML = bh;
-  $('#eh-today').textContent = (attDoneToday('eh') ? '오늘 출석 ✅' : '오늘 아직 안 했어요') + ' · 🏅 미션 도장 ' + ehMissionStamps() + '개';
+  $('#eh-today').textContent = (attDoneToday('eh') ? '오늘 출석 ✅' : '오늘 아직 안 했어요') + ' · 🏅 미션 도장 ' + ehMissionStamps() + '개 · ' + mstampTodayText('eh');
   const emEl = $('#eh-mission'); if (emEl) emEl.innerHTML = ehMissionHTML();
   const msEl = $('#eh-mstamp'); if (msEl) msEl.innerHTML = ehMStampHTML();
   renderHeroZone();
@@ -11233,19 +11288,15 @@ function ehGiftsJustUnlocked(before, after){
 }
 function ehMissionStampSet(n){ LS.set('eh_mission_stamps', Math.max(0, Math.round(n))); }
 function ehMissionStampAdd(n, why, silent){
-  n = n || 1;
-  const before = ehMissionStamps();
-  const after = before + n;
-  ehMissionStampSet(after);
-  const newly = ehGiftsJustUnlocked(before, after);
-  if (!silent){
-    const nx = EH_GIFTS.find(function(g){ return g.need > after; });
-    const txt = '🏅 은호 미션 도장 +' + n + (why ? ' (' + why + ')' : '') + ' · 도장 ' + after + '개' + (newly.length ? ' → ' + newly.join(', ') + ' 열림! 🔓' : (nx ? ' (다음 선물까지 ' + (nx.need - after) + '개)' : ''));
-    showStampPop(txt, newly.length ? '🎉 새 선물이 열렸어요!' : '🏅 은호 미션 도장을 받았어!');
-    if (newly.length) Sound.play('fanfare');
+  const r = awardMissionStamp('eh', n == null ? 1 : n, { why: why });
+  if (!silent && r.granted > 0){
+    const nx = EH_GIFTS.find(function(g){ return g.need > r.total; });
+    const txt = '🏅 은호 미션 도장 +' + r.granted + (why ? ' (' + why + ')' : '') + ' · 도장 ' + r.total + '개 (오늘 ' + r.today + '/2개)' + (r.newly.length ? ' → ' + r.newly.join(', ') + ' 열림! 🔓' : (nx ? ' (다음 선물까지 ' + (nx.need - r.total) + '개)' : '')) + (r.capped ? ' · 오늘 미션 도장 2/2개 완료!' : '');
+    showStampPop(txt, r.newly.length ? '🎉 새 선물이 열렸어요!' : '🏅 은호 미션 도장을 받았어!');
+    if (r.newly.length) Sound.play('fanfare');
   }
   try { renderEunho(); refreshHome(); } catch(e){}
-  return after;
+  return r.total;
 }
 function ehMStampHTML(){
   const cur = ehMissionStamps();
@@ -11259,6 +11310,7 @@ function ehMStampHTML(){
       '<small>' + (info.ok ? '열렸어요! ✨' : '도장 ' + cur + ' / ' + g.need + '개') + '</small></div>';
   }).join('');
   return '<div class="ems-head"><span class="ems-badge" id="eh-mstamp-badge">' + badge + '</span>' +
+    '<span class="ems-today" id="eh-mstamp-today">🏅 ' + mstampTodayText('eh') + '</span>' +
     '<span class="ems-next">' + (nx ? (nx.emoji + ' ' + nx.name + '까지 ' + (nx.need - cur) + '개 남았어요!') : '선물을 다 열었어요! 정말 대단해! 🌟') + '</span></div>' +
     '<div class="ems-gifts">' + gifts + '</div>';
 }
@@ -11406,15 +11458,17 @@ function openBalloonGame(){
     }
     function finish(){
       finished = true;
+      const msGainBefore = ehMissionStamps();
       try { setEhStep('balloon'); } catch(e){}
       ehRing(3);
       try { ehMissionStampAdd(1, '풍선 팡 완주'); } catch(e){}
+      const msGain = Math.max(0, ehMissionStamps() - msGainBefore);
       Sound.play('fanfare'); try { Sound.voice(pickGood()); } catch(e){}
       try { FX.confettiRain(80); } catch(e){}
       inner.innerHTML = '<div class="hero-done">' +
         '<div class="hd-emoji">🎈✨</div>' +
         '<div class="hd-title">별빛 풍선 팡! 모두 맞혔어!</div>' +
-        '<div class="hd-score">터뜨린 정답 풍선 <b>' + score + '</b> / ' + ROUNDS + ' · 황금 링 <b>+3</b> · 🏅 미션 도장 <b>+' + 3 + '</b></div>' +
+        '<div class="hd-score">터뜨린 정답 풍선 <b>' + score + '</b> / ' + ROUNDS + ' · 황금 링 <b>+3</b> · 🏅 미션 도장 <b>+' + msGain + '</b> (' + mstampTodayText('eh') + ')</div>' +
         '<div class="done-btns"><button class="btn3d big push" id="bl-again">🎈 한 번 더 놀기!</button><button class="btn3d blue big push" id="bl-back">돌아가기</button></div>' +
       '</div>';
       const ab = inner.querySelector('#bl-again'), bb = inner.querySelector('#bl-back');
@@ -12096,11 +12150,13 @@ try { window.__hpsRoomSync = RoomSync; } catch(e){}
 const COOP_W = 1900, COOP_H = 1300;
 const COOP_ISL = { cx: 800, cy: 700, rx: 600, ry: 420 };
 const COOP_BRIDGE = { x1: 1096, x2: 1306, y1: 690, y2: 754 };
+/* v8 버그 수정: 두 미션 문이 섬 밖(바다)에 있어 걸어가도 열리지 않던 문제 — 길 위 섬 안쪽으로 옮김! */
 const COOP_GATES = {
-  tm: { x: 350, y: 332, label: '태민 미션 문', emoji: '🎓', col: '#2f7ff0', col2: '#8fd0ff' },
-  eh: { x: 1420, y: 384, label: '은호 미션 문', emoji: '🌈', col: '#e8399a', col2: '#ffc0e0' }
+  tm: { x: 470, y: 496, label: '태민 미션 문', emoji: '🎓', col: '#2f7ff0', col2: '#8fd0ff' },
+  eh: { x: 1345, y: 625, label: '은호 미션 문', emoji: '🌈', col: '#e8399a', col2: '#ffc0e0' }
 };
 const COOP_CHEST = { x: 620, y: 1040, label: '황금 협동 보물상자' };
+const COOP_GATE_R = 90, COOP_CHEST_R = 106;   /* 다가가면 바로 열리는 넉넉한 반경 (문 90px · 보물상자 106px) */
 const COOP_STARS = [
   [480, 600, 0], [700, 460, 0], [900, 540, 0], [1050, 660, 0], [1340, 620, 0], [1250, 870, 0], [760, 1020, 0], [520, 900, 0],
   [880, 720, 1], [1240, 720, 1], [1310, 560, 1], [620, 900, 1]
@@ -12251,7 +12307,18 @@ function openCoopMap(){
         const frac = 0.66 + (i % 3) * 0.095;
         cand.push([a % TAU, frac]);
       }
-      const paths = [[620, 560], [620, 360], [560, 600], [440, 470], [362, 370], [790, 640], [960, 690], [1110, 722], [1300, 722], [1390, 610], [1420, 440], [620, 810], [620, 1000], [400, 510], [790, 950], [828, 596]];
+      const paths = [[620, 560], [620, 360], [560, 600], [520, 550], [470, 496], [790, 640], [960, 690], [1110, 722], [1300, 722], [1322, 672], [1345, 625], [620, 810], [620, 1000], [400, 510], [790, 950], [828, 596]];
+      /* 길 동선(선분) 위에는 나무가 자라지 않게 — 광장→문, 광장→다리→은호 문, 광장→보물상자가 막힘 없이 이어지게 */
+      const corridors = [
+        [[620, 560], [620, 440]], [[566, 602], [470, 496]], [[780, 646], [1100, 722]],
+        [[1100, 722], [1306, 722]], [[1306, 722], [1345, 625]], [[620, 800], [620, 1012]]
+      ];
+      const segDist = function(px, py, a, b){
+        const vx = b[0] - a[0], vy = b[1] - a[1], wx = px - a[0], wy = py - a[1];
+        const L2 = vx * vx + vy * vy || 1;
+        const t = Math.max(0, Math.min(1, (wx * vx + wy * vy) / L2));
+        return Math.hypot(px - (a[0] + vx * t), py - (a[1] + vy * t));
+      };
       cand.forEach(function(c){
         const a = c[0], f = c[1];
         const k = coopIslandR(a) * f;
@@ -12265,6 +12332,7 @@ function openCoopMap(){
         if (Math.hypot(x - COOP_GATES.tm.x, y - COOP_GATES.tm.y) < 100) return;
         if (Math.hypot(x - COOP_GATES.eh.x, y - COOP_GATES.eh.y) < 100) return;
         for (let p = 0; p < paths.length; p++){ if (Math.hypot(x - paths[p][0], y - paths[p][1]) < 56) return; }
+        for (let p = 0; p < corridors.length; p++){ if (segDist(x, y, corridors[p][0], corridors[p][1]) < 40) return; }
         for (let p = 0; p < COOP_STARS.length; p++){ if (Math.hypot(x - COOP_STARS[p][0], y - COOP_STARS[p][1]) < 46) return; }
         if (Math.hypot((x - COOP_POND.x) / COOP_POND.rx, (y - COOP_POND.y) / COOP_POND.ry) < 1.5) return;
         for (let p = 0; p < TREES.length; p++){ if (Math.hypot(x - TREES[p].x, y - TREES[p].y) < 72) return; }
@@ -12388,9 +12456,14 @@ function openCoopMap(){
         }
       }
       tilePath([[620, 560], [620, 372]], 46);                                     /* 광장 ↔ 시계탑 */
-      tilePath([[566, 602], [452, 474], [372, 386]], 42);                          /* 광장 ↔ 태민 미션 문 */
+      tilePath([[566, 602], [520, 550], [470, 496]], 42);                          /* 광장 ↔ 태민 미션 문 */
       tilePath([[780, 646], [948, 690], [1100, 722]], 44);                         /* 광장 ↔ 무지개 다리 */
-      tilePath([[1302, 722], [1386, 620], [1420, 456]], 42);                       /* 다리 ↔ 은호 미션 문 */
+      tilePath([[1302, 722], [1322, 672], [1345, 625]], 42);                       /* 다리 ↔ 은호 미션 문 */
+      /* 미션 문 앞 작은 돌발판 (문이 섬 안쪽 길 끝에 있음을 확실히 보여줌) */
+      [COOP_GATES.tm, COOP_GATES.eh].forEach(function(g){
+        gx.fillStyle = 'rgba(241,225,184,.92)'; gx.beginPath(); gx.ellipse(g.x, g.y + 10, 52, 30, 0, 0, TAU); gx.fill();
+        gx.strokeStyle = '#c7a56d'; gx.lineWidth = 5; gx.stroke();
+      });
       tilePath([[620, 800], [620, 1012]], 46);                                     /* 광장 ↔ 보물 신전 */
       tilePath([[610, 640], [500, 630], [430, 600]], 34);                          /* 광장 ↔ 오두막 1 */
       tilePath([[700, 700], [760, 800], [790, 900]], 34);                          /* 광장 ↔ 오두막 2 */
@@ -12561,7 +12634,7 @@ function openCoopMap(){
       fence([[1270, 520], [1390, 520]]);
       fence([[760, 800], [900, 800]]);
       /* 가로등 기둥 자리 (불빛은 움직이며 그림) */
-      window.__coopLanterns = [[560, 560], [690, 380], [470, 640], [760, 690], [940, 720], [1330, 640], [1400, 470], [700, 900], [540, 980], [1100, 690], [1290, 760]];
+      window.__coopLanterns = [[560, 560], [690, 380], [470, 640], [760, 690], [940, 720], [1260, 590], [1400, 470], [700, 900], [540, 980], [1100, 690], [1290, 760]];
       window.__coopLanterns.forEach(function(p){
         gx.fillStyle = 'rgba(20,50,40,.2)'; gx.beginPath(); gx.ellipse(p[0] + 4, p[1] + 4, 10, 5, 0, 0, TAU); gx.fill();
         gx.fillStyle = '#6a4a2a'; gx.fillRect(p[0] - 3, p[1] - 34, 6, 36);
@@ -12976,6 +13049,33 @@ function openCoopMap(){
     function showModal(html){ modalEl.innerHTML = html; modalEl.hidden = false; modalOpen = true; }
     function closeModal(){ modalEl.hidden = true; modalEl.innerHTML = ''; modalOpen = false; modalKind = null; }
 
+    /* ---------- 화면 탭으로도 문·보물상자 열기 (걸어가지 않아도 화면에서 콕 누르면 OK!) ---------- */
+    function canvasTapAt(worldX, worldY){
+      if (modalOpen) return false;
+      const hitGate = function(g){ return Math.hypot(worldX - g.x, worldY - (g.y - 12)) < 74; };
+      if (net.active){
+        const r = net.role, op = otherRole();
+        if (!st[r + 'Gate'] && hitGate(COOP_GATES[r])){ openGateQuestion(r); return true; }
+        if (!st[op + 'Gate'] && hitGate(COOP_GATES[op])){ toast('🌈 ' + roleName(op) + ' 문은 ' + roleName(op) + '가 열어야 해!', 1800); return false; }
+        if (!st.chest && st.tmGate && st.ehGate && Math.hypot(worldX - COOP_CHEST.x, worldY - (COOP_CHEST.y - 12)) < 78){ openChest(); return true; }
+        return false;
+      }
+      if (!st.tmGate && hitGate(COOP_GATES.tm)){ openGateQuestion('tm'); return true; }
+      if (!st.ehGate && hitGate(COOP_GATES.eh)){ openGateQuestion('eh'); return true; }
+      if (Math.hypot(worldX - COOP_CHEST.x, worldY - (COOP_CHEST.y - 12)) < 78){
+        if (!st.chest && st.tmGate && st.ehGate){ openChest(); return true; }
+        if (!st.chest){ openChestHint(); return true; }
+      }
+      return false;
+    }
+    cvs.addEventListener('click', function(e){
+      if (!running) return;
+      const r = cvs.getBoundingClientRect();
+      const sx = (e.clientX - r.left) * (W / Math.max(1, r.width));
+      const sy = (e.clientY - r.top) * (H / Math.max(1, r.height));
+      canvasTapAt((sx - W / 2) / zoom + cam.x, (sy - H / 2) / zoom + cam.y);
+    });
+
     function openGateQuestion(who){
       const g = COOP_GATES[who];
       const q = who === 'tm' ? coopTmQuestion() : coopEhQuestion();
@@ -13030,7 +13130,7 @@ function openCoopMap(){
         try { tmMissionStampAdd(1, '협동 보물상자'); } catch(e){}
         try { ehRing(2); } catch(e){}
         try { ehMissionStampAdd(1, '협동 보물상자'); } catch(e){}
-        rewardTxt = '황금 보물이 쏟아진다! 🌟 태민 부품 +2 · 은호 황금 링 +2 · 🏅 미션 도장 보너스까지!';
+        rewardTxt = '황금 보물이 쏟아진다! 🌟 태민 부품 +2 · 은호 황금 링 +2 · 🏅 미션 도장 보너스까지! (미션 도장은 하루 2개까지)'
       } else {
         rewardTxt = '오늘 보상은 이미 받았어! 내일 다시 모험하자! 💛';
       }
@@ -13472,6 +13572,99 @@ function openCoopMap(){
       ctx.restore();
     }
 
+    /* ---------- 🧭 캐릭터별 길잡이 화살표 (태민=파랑 · 은호=분홍) & 목표 반짝이 ---------- */
+    const GUIDE_COL = {
+      tm:   { main:'#2f7ff0', light:'#cfe6ff', dark:'#12468f', glow:'rgba(70,150,255,' },
+      eh:   { main:'#ff5f8f', light:'#ffd3e2', dark:'#a32657', glow:'rgba(255,105,150,' },
+      gold: { main:'#ffc21a', light:'#fff3b0', dark:'#8a5200', glow:'rgba(255,205,60,' }
+    };
+    function tmGuideStep(){
+      if (!st.chest && !st.tmGate) return { kind:'gate', x: COOP_GATES.tm.x, y: COOP_GATES.tm.y, label:'태민 문', col: GUIDE_COL.tm, pulse:false };
+      if (!st.chest) return { kind:'chest', x: COOP_CHEST.x, y: COOP_CHEST.y, label:'보물상자', col: (st.tmGate && st.ehGate) ? GUIDE_COL.gold : GUIDE_COL.tm, pulse: !!(st.tmGate && st.ehGate) };
+      return null;
+    }
+    function ehGuideStep(){
+      if (!st.chest && !st.ehGate) return { kind:'gate', x: COOP_GATES.eh.x, y: COOP_GATES.eh.y, label:'은호 문', col: GUIDE_COL.eh, pulse:false };
+      if (!st.chest) return { kind:'chest', x: COOP_CHEST.x, y: COOP_CHEST.y, label:'보물상자', col: (st.tmGate && st.ehGate) ? GUIDE_COL.gold : GUIDE_COL.eh, pulse:true };
+      return null;
+    }
+    function drawGuide(who, step){
+      if (!step) return;
+      const p = players[who], c = step.col;
+      const tx = step.x, ty = step.y - 12;
+      const cx = p.x, cy = p.y - p.z - 40;           /* 캐릭터 몸통 중심 */
+      const dist = Math.hypot(tx - cx, ty - cy);
+      const fade = Math.max(0, Math.min(1, (dist - 78) / 46));
+      if (fade <= 0.01) return;
+      const ang = Math.atan2(ty - cy, tx - cx);
+      const ph = who === 'tm' ? 0 : 1.9;
+      const orbit = Math.sin(tSec * 2.2 + ph) * 0.24;
+      const bob = Math.sin(tSec * 4.4 + ph) * 4.5;
+      const pulse = step.pulse ? (1 + 0.14 * Math.sin(tSec * 7 + ph)) : 1;
+      const R = 58 * pulse;
+      const a2 = ang + orbit;
+      const ax = cx + Math.cos(a2) * R;
+      const ay = cy + Math.sin(a2) * R * 0.88 + bob;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      /* 빛무리 */
+      const gr = ctx.createRadialGradient(ax, ay, 2, ax, ay, 32 * pulse);
+      gr.addColorStop(0, c.glow + (step.pulse ? 0.7 : 0.5) + ')'); gr.addColorStop(1, c.glow + '0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(ax, ay, 32 * pulse, 0, TAU); ctx.fill();
+      /* 화살 (캐릭터 → 목표 방향) */
+      ctx.translate(ax, ay); ctx.rotate(a2); ctx.scale(pulse, pulse);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(-21, 0); ctx.lineTo(2, 0); ctx.stroke();
+      ctx.strokeStyle = c.main; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(-21, 0); ctx.lineTo(2, 0); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.96)';
+      ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(-3, -16); ctx.lineTo(-1, -5); ctx.lineTo(-8, 0); ctx.lineTo(-1, 5); ctx.lineTo(-3, 16); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c.main;
+      ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(-2.5, -11); ctx.lineTo(-0.5, -3.5); ctx.lineTo(-6, 0); ctx.lineTo(-0.5, 3.5); ctx.lineTo(-2.5, 11); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c.light;
+      ctx.beginPath(); ctx.ellipse(-9, -2.8, 8, 1.7, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      /* 멀리 있을 때만 작은 이름표 — 화살 날아가는 방향 앞쪽에 놓아 두 화살표 이름표가 겹치지 않게 */
+      if (step.label && dist > 200){
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.font = '400 14px Jua, sans-serif';
+        const tw = ctx.measureText(step.label).width + 24;
+        const lx = ax + Math.cos(a2) * 50;
+        const ly = ay + Math.sin(a2) * 50 + bob * 0.35;
+        ctx.fillStyle = 'rgba(255,255,255,.96)'; roundRectPath(ctx, lx - tw / 2, ly - 12, tw, 24, 12); ctx.fill();
+        ctx.strokeStyle = c.main; ctx.lineWidth = 2.6; ctx.stroke();
+        ctx.fillStyle = c.dark; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(step.label, lx, ly + 0.5);
+        ctx.restore();
+      }
+    }
+    function drawObjectiveMarker(x, y, col, topY, active){
+      if (!active) return;
+      const t = tSec;
+      ctx.save();
+      /* 땅 위로 퍼지는 둥근 반짝 링 */
+      const k = (t * 0.65) % 1;
+      ctx.strokeStyle = col.glow + (0.78 * (1 - k)) + ')'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(x, y + 8, 44 + k * 36, 20 + k * 16, 0, 0, TAU); ctx.stroke();
+      const k2 = (t * 0.65 + 0.5) % 1;
+      ctx.strokeStyle = col.glow + (0.5 * (1 - k2)) + ')'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(x, y + 8, 44 + k2 * 36, 20 + k2 * 16, 0, 0, TAU); ctx.stroke();
+      /* 위에서 통통 튀는 셰브런 3겹 */
+      const baseY = topY + Math.sin(t * 4.2) * 6;
+      for (let i = 0; i < 3; i++){
+        const yy = baseY - i * 13;
+        ctx.globalAlpha = 1 - i * 0.22;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 9.5;
+        ctx.beginPath(); ctx.moveTo(x - 14, yy - 9); ctx.lineTo(x, yy + 3); ctx.lineTo(x + 14, yy - 9); ctx.stroke();
+        ctx.strokeStyle = col.main; ctx.lineWidth = 5.5;
+        ctx.beginPath(); ctx.moveTo(x - 14, yy - 9); ctx.lineTo(x, yy + 3); ctx.lineTo(x + 14, yy - 9); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     /* ---------- 메인 루프 ---------- */
     function frame(t){
       if (!running) return;
@@ -13509,21 +13702,21 @@ function openCoopMap(){
       }
       if (net.active) sendMyState(false);
 
-      /* 미션 문·보물상자 자동 체크 */
+      /* 미션 문·보물상자 자동 체크 (넉넉한 반경: 문 90px · 보물상자 106px) */
       gateCooldown = Math.max(0, gateCooldown - dt);
       if (!modalOpen && gateCooldown <= 0){
         if (net.active){
           const r = net.role;
-          if (!st[r + 'Gate'] && Math.hypot(players[r].x - COOP_GATES[r].x, players[r].y - COOP_GATES[r].y) < 74) openGateQuestion(r);
+          if (!st[r + 'Gate'] && Math.hypot(players[r].x - COOP_GATES[r].x, players[r].y - COOP_GATES[r].y) < COOP_GATE_R) openGateQuestion(r);
           else if (!st.chest && st.tmGate && st.ehGate &&
-            Math.hypot(players.tm.x - COOP_CHEST.x, players.tm.y - COOP_CHEST.y) < 96 &&
-            Math.hypot(players.eh.x - COOP_CHEST.x, players.eh.y - COOP_CHEST.y) < 96) openChest();
+            Math.hypot(players.tm.x - COOP_CHEST.x, players.tm.y - COOP_CHEST.y) < COOP_CHEST_R &&
+            Math.hypot(players.eh.x - COOP_CHEST.x, players.eh.y - COOP_CHEST.y) < COOP_CHEST_R) openChest();
         }
-        else if (!st.tmGate && Math.hypot(players.tm.x - COOP_GATES.tm.x, players.tm.y - COOP_GATES.tm.y) < 74) openGateQuestion('tm');
-        else if (!st.ehGate && Math.hypot(players.eh.x - COOP_GATES.eh.x, players.eh.y - COOP_GATES.eh.y) < 74) openGateQuestion('eh');
+        else if (!st.tmGate && Math.hypot(players.tm.x - COOP_GATES.tm.x, players.tm.y - COOP_GATES.tm.y) < COOP_GATE_R) openGateQuestion('tm');
+        else if (!st.ehGate && Math.hypot(players.eh.x - COOP_GATES.eh.x, players.eh.y - COOP_GATES.eh.y) < COOP_GATE_R) openGateQuestion('eh');
         else if (!st.chest && st.tmGate && st.ehGate &&
-          Math.hypot(players.tm.x - COOP_CHEST.x, players.tm.y - COOP_CHEST.y) < 96 &&
-          Math.hypot(players.eh.x - COOP_CHEST.x, players.eh.y - COOP_CHEST.y) < 96) openChest();
+          Math.hypot(players.tm.x - COOP_CHEST.x, players.tm.y - COOP_CHEST.y) < COOP_CHEST_R &&
+          Math.hypot(players.eh.x - COOP_CHEST.x, players.eh.y - COOP_CHEST.y) < COOP_CHEST_R) openChest();
       }
 
       /* 이모트 말풍선 나이 */
@@ -13627,6 +13820,12 @@ function openCoopMap(){
       objs.push({ y: players.tm.y, fn: function(){ drawTaemin(players.tm); } });
       objs.sort(function(a, b){ return a.y - b.y; });
       objs.forEach(function(o){ o.fn(); });
+      /* 🧭 목표 반짝이(셰브런·링) + 캐릭터별 길잡이 화살표 (한 화면·각자 기기 모두 표시) */
+      drawObjectiveMarker(COOP_GATES.tm.x, COOP_GATES.tm.y, GUIDE_COL.tm, COOP_GATES.tm.y - 108, !st.tmGate);
+      drawObjectiveMarker(COOP_GATES.eh.x, COOP_GATES.eh.y, GUIDE_COL.eh, COOP_GATES.eh.y - 108, !st.ehGate);
+      drawObjectiveMarker(COOP_CHEST.x, COOP_CHEST.y, GUIDE_COL.gold, COOP_CHEST.y - 88, !st.chest && st.tmGate && st.ehGate);
+      drawGuide('tm', tmGuideStep());
+      drawGuide('eh', ehGuideStep());
       /* 점프 그림자 또렷하게 강조 (공중에 있을 때 캐릭터 발밑에 남는 그림자) */
       [players.tm, players.eh].forEach(function(p){
         if (p.z > 0){
@@ -13858,6 +14057,11 @@ function openCoopMap(){
     CoopDbg = {
       get mode(){ return st.mode; },
       get players(){ return { tm: { x: players.tm.x, y: players.tm.y, z: players.tm.z, dir: players.tm.dir, sq: players.tm.sq }, eh: { x: players.eh.x, y: players.eh.y, z: players.eh.z, dir: players.eh.dir, sq: players.eh.sq } }; },
+      get guides(){ const a = tmGuideStep(), b = ehGuideStep(); return { tm: a ? (a.kind === 'gate' ? 'tmGate' : 'chest') : 'done', eh: b ? (b.kind === 'gate' ? 'ehGate' : 'chest') : 'done', tmPulse: !!(a && a.pulse), ehPulse: !!(b && b.pulse) }; },
+      get targets(){ return { gateR: COOP_GATE_R, chestR: COOP_CHEST_R, tmGate: { x: COOP_GATES.tm.x, y: COOP_GATES.tm.y }, ehGate: { x: COOP_GATES.eh.x, y: COOP_GATES.eh.y }, chest: { x: COOP_CHEST.x, y: COOP_CHEST.y } }; },
+      get obst(){ return OBST.map(function(o){ return { x: Math.round(o.x), y: Math.round(o.y), r: o.r }; }); },
+      get trees(){ return TREES.map(function(t){ return { x: Math.round(t.x), y: Math.round(t.y), r: Math.round(t.r) }; }); },
+      tap: function(wx, wy){ return canvasTapAt(wx, wy); },
       get stars(){ return { total: COOP_STARS.length, got: st.stars.slice() }; },
       get gems(){ return { total: COOP_GEMS.length, got: st.gems.slice() }; },
       get gates(){ return { tm: st.tmGate, eh: st.ehGate }; },
