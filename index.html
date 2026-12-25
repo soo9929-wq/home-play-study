@@ -1396,6 +1396,7 @@ img{max-width:100%;display:block;}
 .hero-banner .hb-txt{position:absolute;left:16px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;color:#fff;right:102px;gap:3px;}
 .hero-banner .hb-txt b{font-family:"Jua",sans-serif;font-weight:400;font-size:23px;line-height:1.15;text-shadow:0 2px 0 rgba(0,0,0,.35);word-break:keep-all;}
 .hero-banner .hb-txt span{font-size:12.5px;font-weight:800;color:#ffe9a8;line-height:1.4;word-break:keep-all;}
+.hero-banner .hb-brk{display:inline;}
 .hero-banner .hb-avatar{position:absolute;right:12px;bottom:12px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 50% 28%,#fff7d1,#ffd76a 68%,#ffb300);box-shadow:0 5px 0 rgba(120,70,0,.45), 0 0 0 4px #fff;overflow:hidden;display:flex;align-items:center;justify-content:center;}
 .hero-banner .hb-avatar svg{width:100%;height:100%;display:block;}
 .hero-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin-top:12px;}
@@ -1417,6 +1418,7 @@ img{max-width:100%;display:block;}
 @media (min-width:760px){
   .hero-banner{height:170px;}
   .hero-banner .hb-txt{right:150px;}
+  .hero-banner .hb-brk{display:none;}
   .hero-banner .hb-txt b{font-size:32px;}
   .hero-banner .hb-txt span{font-size:15px;}
   .hero-banner .hb-avatar{width:112px;height:112px;right:18px;bottom:16px;}
@@ -7738,7 +7740,7 @@ function renderHeroZone(){
   host.innerHTML =
     '<div class="hero-banner" data-hero="studio" role="button" tabindex="0" aria-label="내 히어로 모습 · 변신실 열기" style="background-image:url(\'assets/hero_card_banner.jpg\')">' +
       '<div class="hb-shade"></div>' +
-      '<div class="hb-txt"><b>은호의 히어로 3종 세트</b><span>거미줄 구출 · 파워 링 달리기 · 히어로 변신실</span></div>' +
+      '<div class="hb-txt"><b>은호의 히어로 3종 세트</b><span>거미줄 구출 · 파워 링 달리기<br class="hb-brk">히어로 변신실</span></div>' +
       '<div class="hb-avatar">' + heroSVG(o, { mini:true }) + '</div>' +
     '</div>' +
     '<div class="hero-cards">' +
