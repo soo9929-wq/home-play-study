@@ -42,7 +42,7 @@ img{max-width:100%;display:block;}
   --grass:#3fae45; --grass-d:#226e2c; --sky:#8fd8ff; --pink:#ff5f8f; --blue:#2f7ff0;
   --red:#ff5a6e;
 }
-#fx{position:fixed;inset:0;pointer-events:none;z-index:9999;width:100%;height:100%;}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:9999;width:100%;height:100%;will-change:transform;}
 #app{position:fixed;inset:0;overflow:hidden;}
 .scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;display:none;}
 .scr.active{display:block;}
@@ -2149,22 +2149,71 @@ function toggleSound(){
 }
 
 /* =====================================================================
+   v9 — 캔버스 '색종이 바이러스' 잔상 완치 공용 헬퍼
+   · 고해상도 갤럭시(DPR 3) + Samsung Internet에서 색종이·빛줄기가 화면에 겹겹이 남던 원인 차단
+     ① 지우기는 반드시 transform을 항등행렬로 되돌린 뒤 '비트맵 전체'(cvs.width × cvs.height)를 지운다
+        — CSS 좌표(W×H)로 clearRect 하면 transform·배율이 어긋난 순간 일부 구역만 지워져 잔상이 쌓인다
+     ② 캔버스 비트맵 크기는 window.innerWidth/Height가 아니라 '요소 자신의 CSS 박스'로만 정한다
+        — Samsung Internet은 주소창·페이지 확대 설정에 따라 innerWidth/Height와 fixed 박스가 어긋날 수 있다
+     ③ 비트맵 크기가 그대로면 canvas.width/height를 다시 대입하지 않는다
+        — 모바일 크로미움은 애니메이션 도중 비트맵 재할당 직후 화면 일부가 갱신되지 않는 잔상을 남긴다
+   ===================================================================== */
+const HD_MAX_DPR = 2;
+function hdDpr(){ const d = window.devicePixelRatio || 1; return Math.min(Math.max(d, 1), HD_MAX_DPR); }
+function hdSize(cvs, cssW, cssH, dpr){
+  const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
+  if (cvs.width === w && cvs.height === h) return false;
+  cvs.width = w; cvs.height = h;
+  return true;
+}
+function hdClear(cvs, ctx){
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+}
+function hdClearTo(cvs, ctx, a, b, c, d, e, f){
+  hdClear(cvs, ctx);
+  ctx.setTransform(a, b, c, d, e, f);
+}
+
+/* =====================================================================
    3) 화면 위 파티클(색종이·불꽃) 캔버스
    ===================================================================== */
 const FX = (function(){
   const cvs = document.getElementById('fx');
   const ctx = cvs.getContext('2d');
-  let list = [], raf = 0, last = 0, W = window.innerWidth, H = window.innerHeight;
-  function resize(){
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth; H = window.innerHeight;
-    cvs.width = Math.floor(W * dpr); cvs.height = Math.floor(H * dpr);
+  let list = [], raf = 0, last = 0, W = 1, H = 1, dpr = 1;
+  function measure(){
+    const r = cvs.getBoundingClientRect();
+    return {
+      w: Math.max(1, Math.round(r.width || cvs.clientWidth || window.innerWidth || 1)),
+      h: Math.max(1, Math.round(r.height || cvs.clientHeight || window.innerHeight || 1))
+    };
+  }
+  /* ① 항등행렬로 비트맵 구석구석까지 전부 지우고 → ② DPR 좌표계로 복귀 */
+  function wipe(){
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0; ctx.shadowColor = 'rgba(0,0,0,0)';
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+  function resize(){
+    const s = measure();
+    dpr = hdDpr();
+    W = s.w; H = s.h;
+    hdSize(cvs, W, H, dpr);   /* 크기가 바뀔 때만 비트맵 재할당 */
+    wipe();                   /* 안 바뀌었어도 전체를 확실히 비운다 */
+    if (raf) last = performance.now();
+  }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function(){ setTimeout(resize, 120); setTimeout(resize, 420); });
+  window.addEventListener('pageshow', resize);
+  if (window.visualViewport){ try { window.visualViewport.addEventListener('resize', resize); } catch(e){} }
+  if (window.ResizeObserver){ try { new ResizeObserver(function(){ resize(); }).observe(cvs); } catch(e){} }
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) resize(); });
   resize();
   const COLORS = ['#ff4d6d','#ffb300','#ffe14d','#4ade80','#38bdf8','#a78bfa','#ff8bd2','#ffffff'];
-  function spawn(p){ list.push(p); if (!raf){ last = performance.now(); raf = requestAnimationFrame(tick); } }
+  function spawn(p){ if (list.length > 1200) list.splice(0, list.length - 1200); list.push(p); if (!raf){ last = performance.now(); raf = requestAnimationFrame(tick); } }
   function drawShape(x, y, r, shape, rot){
     ctx.beginPath();
     if (shape === 'star'){
@@ -2187,8 +2236,8 @@ const FX = (function(){
     ctx.fill();
   }
   function tick(t){
-    const dt = Math.min(0.05, (t - last) / 1000); last = t;
-    ctx.clearRect(0, 0, W, H);
+    const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
+    wipe();   /* 매 프레임: 항등행렬로 비트맵 전체 삭제 → 잔상 0 */
     for (let i = list.length - 1; i >= 0; i--){
       const p = list[i];
       p.life -= dt;
@@ -2218,7 +2267,7 @@ const FX = (function(){
       }
     }
     if (list.length) raf = requestAnimationFrame(tick);
-    else { raf = 0; ctx.clearRect(0, 0, W, H); }
+    else { raf = 0; wipe(); }
   }
   function confettiBurst(el, n){
     n = n || 26;
@@ -2250,7 +2299,7 @@ const FX = (function(){
     }
     spawn({ type:'flash', x:x, y:y, life:.28, max:.28, r: speed * .55 });
   }
-  function clear(){ list = []; }
+  function clear(){ list = []; if (raf){ cancelAnimationFrame(raf); raf = 0; } wipe(); }
   return { spawn, confettiBurst, confettiRain, fireworkBurst, clear, get W(){ return W; }, get H(){ return H; } };
 })();
 
@@ -5632,9 +5681,9 @@ function openFireworks(){
     }
     function resize(){
       const r = cvs.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = hdDpr();
       W = Math.max(240, r.width); H = Math.max(240, r.height);
-      cvs.width = Math.floor(W * dpr); cvs.height = Math.floor(H * dpr);
+      hdSize(cvs, W, H, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       stars = [];
       for (let i = 0; i < 84; i++) stars.push({ x: Math.random() * W, y: Math.random() * H * .82, r: Math.random() * 1.6 + .4, p: Math.random() * 6.28 });
@@ -5899,10 +5948,10 @@ function openNDS(){
     }
     function resize(){
       const r = cvs.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = hdDpr();
       W = Math.max(240, r.width); H = Math.max(240, r.height);
       scale = H / LH; LW = W / scale;
-      cvs.width = Math.floor(W * dpr); cvs.height = Math.floor(H * dpr);
+      hdSize(cvs, W, H, dpr);
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
       buildWorld();
       p.x = clamp(p.x, 14, LW - 14);
@@ -7092,8 +7141,7 @@ function openTrace(){
     }
     function draw(){
       const k = px / 100;
-      ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
-      ctx.clearRect(0, 0, 100, 100);
+      hdClearTo(cvs, ctx, dpr * k, 0, 0, dpr * k, 0, 0);
       /* ① 똑바른 정자체 모형 — 가이드와 같은 경로를 굵게 */
       for (let idx = 0; idx < strokes.length; idx++){
         const st = strokes[idx];
@@ -7158,8 +7206,8 @@ function openTrace(){
     function resize(){
       const r = cvs.getBoundingClientRect();
       px = Math.max(200, r.width);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cvs.width = Math.floor(px * dpr); cvs.height = Math.floor(px * dpr);
+      dpr = hdDpr();
+      hdSize(cvs, px, px, dpr);
       draw();
     }
     function setup(keepWordPos){
@@ -8129,8 +8177,8 @@ function openHeroWeb(){
     function resize(){
       const r = scene.getBoundingClientRect();
       W = Math.max(200, Math.round(r.width)); H = Math.max(200, Math.round(r.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+      dpr = hdDpr();
+      hdSize(cvs, W, H, dpr);
       cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       layoutBubbles();
@@ -8355,7 +8403,7 @@ function openHeroWeb(){
 
     /* ---- 캔버스: 거미줄 빔 ---- */
     function drawBeams(now){
-      ctx.clearRect(0, 0, W, H);
+      hdClearTo(cvs, ctx, dpr, 0, 0, dpr, 0, 0);
       beams = beams.filter(function(b){ return now - b.t0 < 440; });
       beams.forEach(function(b){
         const p = clamp((now - b.t0) / b.dur, 0, 1);
@@ -8567,8 +8615,8 @@ function openHeroDash(){
     function resize(){
       const r = stage.getBoundingClientRect();
       W = Math.max(240, Math.round(r.width)); H = Math.max(300, Math.round(r.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+      dpr = hdDpr();
+      hdSize(cvs, W, H, dpr);
       cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -8850,7 +8898,7 @@ function openHeroDash(){
       heroPrevF = heroF;
     }
     function drawDash(t){
-      ctx.clearRect(0, 0, W, H);
+      hdClearTo(cvs, ctx, dpr, 0, 0, dpr, 0, 0);
       if (bgImg.complete && bgImg.naturalWidth){
         const sc = Math.max(W / bgImg.naturalWidth, H / bgImg.naturalHeight) * 1.08;
         const dw = bgImg.naturalWidth * sc, dh = bgImg.naturalHeight * sc;
@@ -9332,9 +9380,9 @@ function openStarInhale(){
 
     function resize(){
       const r = cvs.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = hdDpr();
       W = Math.max(260, r.width); H = Math.max(220, r.height);
-      cvs.width = Math.floor(W * dpr); cvs.height = Math.floor(H * dpr);
+      hdSize(cvs, W, H, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       player.x = W * .42;
       if (state === 'ready'){ player.y = H * .5; }
@@ -10299,7 +10347,8 @@ function renderAsmrSlime(body, isPrev, updateHead, cleanups){
   }
   function resize(){
     W = cvs.clientWidth || 330; H = cvs.clientHeight || 300;
-    cvs.width = Math.floor(W * dpr); cvs.height = Math.floor(H * dpr);
+    dpr = hdDpr();
+    hdSize(cvs, W, H, dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     baseR = Math.min(W, H) * 0.30;
     if (!cx){ cx = tx = W * 0.5; cy = ty = H * 0.52; }
@@ -10397,7 +10446,7 @@ function renderAsmrSlime(body, isPrev, updateHead, cleanups){
     }
     cx += (tx - cx) * 0.12; cy += (ty - cy) * 0.12;
     const col = SLIME_COLORS[skin] || SLIME_COLORS.straw;
-    ctx.clearRect(0, 0, W, H);
+    hdClearTo(cvs, ctx, dpr, 0, 0, dpr, 0, 0);
     /* table glow */
     const bg = ctx.createRadialGradient(cx, cy, baseR * 0.2, cx, cy, baseR * 1.8);
     bg.addColorStop(0, col.a); bg.addColorStop(1, 'rgba(255,255,255,0)');
@@ -10792,9 +10841,9 @@ function openCosmicTower(opts){
     function resize(){
       const r = stageEl.getBoundingClientRect();
       W = Math.max(220, Math.round(r.width)); H = Math.max(220, Math.round(r.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dpr = hdDpr();
+      hdSize(cvs, W, H, dpr);   /* 크기가 바뀔 때만 비트맵 재할당 */
+      hdClearTo(cvs, ctx, dpr, 0, 0, dpr, 0, 0);
     }
     function buildStars(){
       stars = [];
@@ -11124,7 +11173,7 @@ function openCosmicTower(opts){
     }
     function draw(){
       const t = tSec;
-      ctx.clearRect(0, 0, W, H);
+      hdClearTo(cvs, ctx, dpr, 0, 0, dpr, 0, 0);
       /* 밤하늘 */
       let g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#05081f'); g.addColorStop(0.42, '#191258'); g.addColorStop(0.78, '#3a2486'); g.addColorStop(1, '#120e3c');
@@ -11387,8 +11436,8 @@ function openBalloonGame(){
     function resize(){
       const r = stageEl.getBoundingClientRect();
       W = Math.max(240, Math.round(r.width)); H = Math.max(240, Math.round(r.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+      dpr = hdDpr();
+      hdSize(cvs, W, H, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     function mkBalloon(opt, i, n, fromTop){
@@ -11508,7 +11557,7 @@ function openBalloonGame(){
       }
     }
     function render(){
-      ctx.clearRect(0, 0, W, H);
+      hdClearTo(cvs, ctx, dpr, 0, 0, dpr, 0, 0);
       /* 별빛 밤하늘 */
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, '#141046'); g.addColorStop(0.55, '#2c1d78'); g.addColorStop(1, '#4a2f9a');
@@ -11636,8 +11685,8 @@ function renderAsmrSquishy(body, isPrev, updateHead, cleanups){
   function resize(){
     const r = cvs.getBoundingClientRect();
     W = Math.max(240, Math.round(r.width)); H = Math.max(240, Math.round(r.height));
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+    dpr = hdDpr();
+    hdSize(cvs, W, H, dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   function geom(){ const R = Math.min(W, H) * 0.27; return { cx: W / 2, cy: H * 0.52 + by, R: R }; }
@@ -11717,7 +11766,7 @@ function renderAsmrSquishy(body, isPrev, updateHead, cleanups){
     stretch = Math.max(0, stretch - dt * 4);
   }
   function draw(){
-    ctx.clearRect(0, 0, W, H);
+    hdClearTo(cvs, ctx, dpr, 0, 0, dpr, 0, 0);
     /* 배경 */
     const bg = ctx.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.5, Math.max(W, H) * 0.72);
     bg.addColorStop(0, '#fff3fb'); bg.addColorStop(0.55, '#ffd4ee'); bg.addColorStop(1, '#f09ad0');
@@ -11806,8 +11855,8 @@ function renderAsmrSoap(body, isPrev, updateHead, cleanups){
   function resize(){
     const r = cvs.getBoundingClientRect();
     W = Math.max(240, Math.round(r.width)); H = Math.max(260, Math.round(r.height));
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+    dpr = hdDpr();
+    hdSize(cvs, W, H, dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   function newBubble(fromBottom){
@@ -11923,8 +11972,8 @@ function renderAsmrBead(body, isPrev, updateHead, cleanups){
   function resize(){
     const r = cvs.getBoundingClientRect();
     W = Math.max(240, Math.round(r.width)); H = Math.max(240, Math.round(r.height));
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+    dpr = hdDpr();
+    hdSize(cvs, W, H, dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   function buildBeads(){
@@ -12647,8 +12696,8 @@ function openCoopMap(){
     function resize(){
       const r = stageEl.getBoundingClientRect();
       W = Math.max(300, Math.round(r.width)); H = Math.max(320, Math.round(r.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+      dpr = hdDpr();
+      hdSize(cvs, W, H, dpr);
       zoom = clamp(Math.max(W / 720, H / 640), 0.52, 1.15);
     }
 
@@ -13731,8 +13780,7 @@ function openCoopMap(){
       updateCamera(dt);
 
       /* ---- 그리기 ---- */
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
+      hdClearTo(cvs, ctx, dpr, 0, 0, dpr, 0, 0);
       /* 바다 반짝임 (화면 좌표) */
       ctx.fillStyle = 'rgba(255,255,255,.14)';
       for (let i = 0; i < 8; i++){
