@@ -142,8 +142,6 @@ img{max-width:100%;display:block;}
 .hud-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;}
 .today-tag{font-size:14px;font-weight:700;color:#ffe9a8;}
 .today-tag.ok{color:#9cf39a;}
-.mom-btn{border:none;border-radius:14px;padding:7px 13px;font-size:14px;font-weight:800;color:#3a2d6b;background:rgba(255,255,255,.82);box-shadow:0 3px 0 rgba(0,0,0,.3);}
-.preview-tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;background:#ff5f8f;color:#fff;font-size:12px;font-weight:800;}
 
 @keyframes stampPop{0%{transform:scale(0) rotate(-30deg);}70%{transform:scale(1.25) rotate(8deg);}100%{transform:scale(1) rotate(0);}}
 .bump{animation:bump .35s cubic-bezier(.2,1.6,.4,1);}
@@ -1110,8 +1108,6 @@ img{max-width:100%;display:block;}
 .ph5-chip{border:none;border-radius:99px;padding:8px 13px;min-height:46px;font-family:"Jua",sans-serif;font-size:15px;background:#f1ecff;color:#4a3a7a;box-shadow:0 3px 0 #c6b2e6;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;}
 .ph5-chip.on{background:linear-gradient(180deg,#ffe27a,#ffb300);color:#5a3200;box-shadow:0 3px 0 #c07000;}
 .ph5-chip.bask{background:linear-gradient(180deg,#ffe9c2,#ffc46b);color:#6a3600;box-shadow:0 3px 0 #c07000;}
-.ph5-chip.pv{background:#fff0f7;color:#a02a6a;box-shadow:0 3px 0 #e0a9c8;}
-.ph5-chip.pv.on{background:linear-gradient(180deg,#ffb3d1,#ff6fae);color:#5a1640;box-shadow:0 3px 0 #c2306a;}
 .ph5-continue{display:flex;align-items:center;gap:12px;width:100%;border:none;text-align:left;border-radius:26px;padding:13px 14px;margin-bottom:12px;background:linear-gradient(135deg,#ff9d5c,#ffcf4d 55%,#ffe27a);box-shadow:0 6px 0 #c07000, 0 10px 18px rgba(0,0,0,.18), inset 0 3px 0 rgba(255,255,255,.5);color:#5a2500;}
 .ph5-continue.down,.ph5-continue:active{transform:translateY(4px);box-shadow:0 2px 0 #c07000;}
 .ph5-continue .pc-ico{width:54px;height:54px;min-width:54px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 4px 0 #d9a23a;}
@@ -1119,8 +1115,6 @@ img{max-width:100%;display:block;}
 .ph5-continue b{font-family:"Jua",sans-serif;font-weight:400;font-size:21px;line-height:1.15;}
 .ph5-continue small{font-size:13px;font-weight:800;color:#7a4200;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ph5-continue .pc-go{font-family:"Jua",sans-serif;font-size:17px;color:#fff;background:#ff6a3c;border-radius:99px;padding:8px 12px;box-shadow:0 3px 0 #b23a12;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.2);}
-.ph5-pvbar{display:flex;align-items:center;gap:8px;background:#fff0f7;border-radius:18px;padding:8px 10px 8px 12px;margin-bottom:10px;box-shadow:0 3px 0 #e0a9c8;font-size:13px;font-weight:800;color:#a02a6a;line-height:1.35;}
-.ph5-pvbar button{margin-left:auto;border:none;border-radius:99px;min-height:42px;padding:6px 12px;font-family:"Jua",sans-serif;font-size:14px;background:#ff9ec7;color:#5a1640;box-shadow:0 3px 0 #c2306a;white-space:nowrap;}
 
 .ch-list{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;}
 .ch-card{display:flex;align-items:center;gap:11px;width:100%;border:none;text-align:left;border-radius:22px;padding:11px 12px;min-height:74px;background:linear-gradient(180deg,#ffffff,#eef4ff);box-shadow:0 5px 0 #a9bde0, inset 0 2px 0 #fff;color:#2a3f6b;position:relative;transition:transform .08s ease;}
@@ -1622,7 +1616,6 @@ img{max-width:100%;display:block;}
         </div>
         <div class="hud-foot">
           <span id="tm-today" class="today-tag"></span>
-          <button class="mom-btn push" id="tm-mom">엄마 미리보기</button>
         </div>
       </div>
       <div id="tm-mission" class="mission-wrap"></div>
@@ -1699,9 +1692,12 @@ const LS = {
   flag(k){ return LS.get(k, '0') === '1'; }
 };
 
+/* v6 핫픽스: 예전에 눌렀던 미리보기(체험) 플래그가 남아 있으면 부팅 때 지운다 — 실제 기록은 건드리지 않음 */
+['tm_preview', 'tm_ph5_preview'].forEach(function(k){ LS.del(k); });
+
 const S = {
   sound: LS.get('sound_on', '1') !== '0',
-  tm: { parts: LS.num('tm_parts'), stamps: clamp(LS.num('tm_stamps'), 0, 10), preview: LS.num('tm_preview'), last: LS.get('tm_last_study', ''), mstamps: LS.num('tm_mstamps'), mconv: LS.num('tm_mconv', Math.floor(LS.num('tm_parts') / 5)) },
+  tm: { parts: LS.num('tm_parts'), stamps: clamp(LS.num('tm_stamps'), 0, 10), last: LS.get('tm_last_study', ''), mstamps: LS.num('tm_mstamps'), mconv: LS.num('tm_mconv', Math.floor(LS.num('tm_parts') / 5)) },
   eh: { rings: LS.num('eh_rings'), stamps: clamp(LS.num('eh_stamps'), 0, 10), last: LS.get('eh_last_study', '') }
 };
 let armed = false;
@@ -2168,14 +2164,13 @@ const attToastShown = { tm:false, eh:false };
 /* ---- 태민 미니게임 해금: 부품을 많이 모아야 열린다 (또는 출석 일수 + 부품) ---- */
 function tmGameInfo(g){
   const stamps = S.tm.mstamps || 0;
-  const ok = S.tm.preview > 0 || stamps >= g.need;
+  const ok = stamps >= g.need;
   const rem = ok ? 0 : Math.max(0, g.need - stamps);
   const pct = ok ? 100 : Math.max(4, Math.min(100, Math.round(stamps / g.need * 100)));
   const how = '미션 도장 ' + g.need + '개까지 ' + rem + '개 남았어요 (지금 ' + stamps + '/' + g.need + '개)';
   return { ok: ok, rem: rem, how: how, pct: pct, stamps: stamps, need: g.need };
 }
 function tmUnlockLevel(){
-  if (S.tm.preview > 0) return 99;
   let n = 0; TM_GAMES.forEach(function(g){ if (tmGameInfo(g).ok) n++; });
   return n;
 }
@@ -2497,8 +2492,8 @@ function refreshTaemin(){
   for (let i = 0; i < 10; i++) bh += '<span class="stamp ' + (i < S.tm.stamps ? 'on' : '') + '">' + (i < S.tm.stamps ? '⭐' : '') + '</span>';
   $('#tm-board').innerHTML = bh;
   const t = $('#tm-today');
-  if (attDoneToday('tm')){ t.innerHTML = '오늘 출석 ✅ (하루 1개)' + nextStampInfo + (S.tm.preview ? ' <span class="preview-tag">미리보기</span>' : ''); t.classList.add('ok'); }
-  else { t.innerHTML = '오늘 부품 모으러 출발! 🚀' + nextStampInfo + (S.tm.preview ? ' <span class="preview-tag">미리보기</span>' : ''); t.classList.remove('ok'); }
+  if (attDoneToday('tm')){ t.innerHTML = '오늘 출석 ✅ (하루 1개)' + nextStampInfo; t.classList.add('ok'); }
+  else { t.innerHTML = '오늘 부품 모으러 출발! 🚀' + nextStampInfo; t.classList.remove('ok'); }
 
   const st = { p1:tmStep('ph1'), p2:tmStep('ph2'), p3:tmStep('ph3'), m1:tmStep('math1'), m2:tmStep('math2'), m3:tmStep('math3') };
   const pm = { s1:tmStep('ph_m1'), s2:tmStep('ph_m2'), s3:tmStep('ph_m3'), s4:tmStep('ph_m4'), s5:tmStep('ph_m5') };
@@ -2600,34 +2595,9 @@ function openGame(id){
   else if (id === 'bc') openBlendCards();
 }
 
-/* 엄마 미리보기 */
-$('#tm-mom').addEventListener('click', function(){
-  Sound.play('click');
-  openSheet('엄마 미리보기 (체험용)',
-    '<p>모든 미니게임과 파닉스 챕터를 미리 열어볼 수 있어요. 실제 기록은 그대로예요. (지금 부품 ' + S.tm.parts + '개 · ⭐ 출석 ' + attDays('tm') + '일 · 🏅 미션 도장 ' + (S.tm.mstamps || 0) + '개)</p>' +
-    '<button class="btn3d" data-preview="99">🧪 모든 미니게임 미리 열기 (체험용)</button>' +
-    '<button class="btn3d white" data-preview="0">미리보기 끄기 (실제 부품으로)</button>' +
-    '<button class="btn3d pink" data-ph-preview>📚 파닉스 v5 모든 챕터·시험 미리보기 ' + (ph5PreviewOn() ? '끄기' : '켜기') + '</button>' +
-    '<button class="btn3d blue" data-today-log>📋 오늘 기록 보기 (엄마용)</button>');
-});
 $('#sheet-body').addEventListener('click', function(e){
-  const pb = e.target.closest('[data-ph-preview]');
-  if (pb){
-    Sound.play('click');
-    const on = !ph5PreviewOn(); ph5PreviewSet(on);
-    closeSheet(); refreshTaemin();
-    toast(on ? '📚 파닉스 v5: 모든 챕터와 시험이 열렸어요!' : '파닉스 미리보기를 껐어요.');
-    return;
-  }
   const tl = e.target.closest('[data-today-log]');
   if (tl){ openTodayLog(); return; }
-  const b = e.target.closest('[data-preview]');
-  if (!b) return;
-  Sound.play('click');
-  const v = parseInt(b.dataset.preview, 10);
-  S.tm.preview = v; LS.set('tm_preview', v);
-  refreshTaemin(); closeSheet();
-  toast(v ? '미리보기: 모든 미니게임을 열었어요! ✨' : '미리보기를 껐어요.');
 });
 
 /* =====================================================================
@@ -3870,10 +3840,8 @@ function ph5BasketHit(id){ /* 한 번에 맞힘 → 연속 정답 +1, 2번 연�
 function ph5ChDone(id){ return LS.flag('tm_ph5_ch_' + id); }
 function ph5ChDoneSet(id){ LS.set('tm_ph5_ch_' + id, '1'); }
 function ph5ExamDone(b){ return LS.flag('tm_ph5_ex_' + b); }
-function ph5PreviewOn(){ return LS.flag('tm_ph5_preview'); }
-function ph5PreviewSet(on){ LS.set('tm_ph5_preview', on ? '1' : '0'); }
-function ph5ChUnlocked(id){ if (ph5PreviewOn()) return true; if (id <= 1) return true; return ph5ChDone(id - 1); }
-function ph5ExamUnlocked(block){ if (ph5PreviewOn()) return true; const ex = PH5_EXAMS.find(function(e){ return e.block === block; }); return !!ex && ex.chs.every(ph5ChDone); }
+function ph5ChUnlocked(id){ if (id <= 1) return true; return ph5ChDone(id - 1); }
+function ph5ExamUnlocked(block){ const ex = PH5_EXAMS.find(function(e){ return e.block === block; }); return !!ex && ex.chs.every(ph5ChDone); }
 function ph5ChapterById(id){ return PH5_CHAPTERS.find(function(c){ return c.id === id; }); }
 function ph5NextChapter(){ return PH5_CHAPTERS.find(function(x){ return !ph5ChDone(x.id); }) || null; }
 function ph5DoneCount(){ return PH5_CHAPTERS.filter(function(c){ return ph5ChDone(c.id); }).length; }
@@ -4299,7 +4267,7 @@ function openPh5Chapter(chId){
   setStage('챕터 ' + ch.id + ' · ' + ch.title, function(inner){
     if (!ph5ChUnlocked(chId)){
       inner.innerHTML = '<div class="wb-card" style="text-align:center"><div style="font-size:56px">🔒</div><div class="c-title">앞 챕터를 먼저 통과해요!</div>' +
-        '<p class="c-desc">챕터 ' + (chId - 1) + ' 미니 시험을 통과하면 챕터 ' + chId + '가 열려요.<br>엄마는 <b>엄마 미리보기</b>로 언제든 열어볼 수 있어요.</p>' +
+        '<p class="c-desc">챕터 ' + (chId - 1) + ' 미니 시험을 통과하면 챕터 ' + chId + '가 열려요.</p>' +
         '<button class="btn3d big" id="ph5-lock-back">챕터 목록으로</button></div>';
       inner.querySelector('#ph5-lock-back').onclick = function(){ Sound.play('click'); openPhonicsHub(); };
       return;
@@ -4449,7 +4417,6 @@ function openPhonicsHub(){
     function draw(){
       const doneN = ph5DoneCount(), exN = ph5ExamDoneCount(), bN = ph5BasketCount();
       const next = ph5NextChapter();
-      const pv = ph5PreviewOn();
       let html =
         '<div class="hub-banner" style="background-image:url(\'assets/taemin_pixar_hero.jpg\')"><div class="hb-shade"></div>' +
           '<div class="hb-txt"><b>파닉스 마스터 v5</b><span>차례대로 통과 · 3챕터마다 시험 · 챕터 ' + doneN + '/12 · 시험 ' + exN + '/4</span></div></div>' +
@@ -4458,9 +4425,7 @@ function openPhonicsHub(){
           '<div class="ph-day-mini"><span>🧺 다시 외울 바구니 ' + bN + '개</span><span>📚 완독 ' + storyReadCount() + '/4권</span></div></div>' +
         '<div class="ph5-top">' +
           '<button class="ph5-chip bask push" data-ph5="basket">🧺 다시 외울 바구니' + (bN ? ' (' + bN + ')' : '') + '</button>' +
-          '<button class="ph5-chip pv push ' + (pv ? 'on' : '') + '" data-ph5="preview">' + (pv ? '👩 미리보기 켜짐' : '👩 엄마 미리보기') + '</button>' +
         '</div>' +
-        (pv ? '<div class="ph5-pvbar">👩 엄마 미리보기 켜짐 — 잠긴 챕터와 시험도 모두 열려 있어요.<button data-ph5="preview">끄기</button></div>' : '') +
         (next
           ? '<button class="ph5-continue push" data-ph5="chapter" data-ch="' + next.id + '"><span class="pc-ico">' + next.emoji + '</span><span class="pc-txt"><b>챕터 ' + next.id + ' · ' + next.title + '</b><small>이어서 하기 — ' + next.sub + '</small></span><span class="pc-go">시작 ▶</span></button>'
           : '<button class="ph5-continue push" data-ph5="exam" data-ex="4"><span class="pc-ico">🏆</span><span class="pc-txt"><b>12챕터 모두 통과! 마지막 시험에 도전!</b><small>Ch 10–12 시험까지 통과하면 파닉스 마스터 완성!</small></span><span class="pc-go">도전 ▶</span></button>') +
@@ -4513,19 +4478,12 @@ function openPhonicsHub(){
         b.onclick = function(){
           const p = b.dataset.ph5;
           if (p === 'basket'){ Sound.play('click'); openPh5Basket(); }
-          else if (p === 'preview'){
-            Sound.play('click');
-            const on = !ph5PreviewOn();
-            ph5PreviewSet(on);
-            toast(on ? '👩 엄마 미리보기: 모든 챕터와 시험이 열렸어요!' : '엄마 미리보기를 껐어요.');
-            draw();
-          }
           else if (p === 'chapter'){
             const cid = parseInt(b.dataset.ch, 10);
             if (!ph5ChUnlocked(cid)){
               Sound.play('oops');
               b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
-              toast('앞 챕터의 미니 시험을 통과하면 열려요! (엄마는 미리보기 ✨)', 2200);
+              toast('앞 챕터의 미니 시험을 통과하면 열려요!', 2200);
               return;
             }
             Sound.play('click'); openPh5Chapter(cid);
@@ -10329,25 +10287,23 @@ function openASMR(startTab){
         '<button class="am-tab push" data-tab="bubble"><span>🎁 뽁뽁이</span><small>뽁뽁·사각</small></button>' +
       '</div>' +
       '<div id="am-body"></div>' +
-      '<div class="am-row" style="justify-content:center;margin-top:8px"><button class="am-btn blue" id="am-preview-btn">👩‍👦 엄마 미리보기</button></div>' +
     '</div>';
-    let preview = false;
     const body = inner.querySelector('#am-body');
     const headStat = inner.querySelector('#am-head-stat');
     let tabCleanups = [];
     function runCleanups(){ while (tabCleanups.length){ try { tabCleanups.pop()(); } catch(e){} } }
     function updateHead(){
-      headStat.innerHTML = '<span class="am-pill">⭐ 말랑 Lv.' + asmrLevel() + '</span><span class="am-pill">💎 보석 ' + asmrGems() + '</span>' + (preview ? '<span class="am-pill" style="background:#ffe27a">미리보기</span>' : '');
+      headStat.innerHTML = '<span class="am-pill">⭐ 말랑 Lv.' + asmrLevel() + '</span><span class="am-pill">💎 보석 ' + asmrGems() + '</span>';
       const bsm = inner.querySelector('.am-tab[data-tab="bubble"] small');
-      if (bsm) bsm.textContent = (preview || asmrLevel() >= ASMR_BUBBLE_NEED) ? '뽁뽁·사각' : ('🔒 Lv.' + ASMR_BUBBLE_NEED);
+      if (bsm) bsm.textContent = (asmrLevel() >= ASMR_BUBBLE_NEED) ? '뽁뽁·사각' : ('🔒 Lv.' + ASMR_BUBBLE_NEED);
     }
     function setTab(t){
-      if (t === 'bubble' && !preview && asmrLevel() < ASMR_BUBBLE_NEED) t = 'key';
+      if (t === 'bubble' && asmrLevel() < ASMR_BUBBLE_NEED) t = 'key';
       curTab = t; try { sessionStorage.setItem('am_tab', t); } catch(e){}
       runCleanups();
       inner.querySelectorAll('.am-tab').forEach(function(b){ b.classList.toggle('on', b.dataset.tab === t); });
       updateHead();
-      const isPrev = function(){ return preview; };
+      const isPrev = function(){ return false; };
       if (t === 'key') renderAsmrKey(body, isPrev, updateHead, tabCleanups);
       else if (t === 'slime') renderAsmrSlime(body, isPrev, updateHead, tabCleanups);
       else if (t === 'bubble') renderAsmrBubble(body, isPrev, updateHead, tabCleanups);
@@ -10355,7 +10311,7 @@ function openASMR(startTab){
     }
     inner.querySelectorAll('.am-tab').forEach(function(b){
       b.onclick = function(){
-        if (b.dataset.tab === 'bubble' && !preview && asmrLevel() < ASMR_BUBBLE_NEED){
+        if (b.dataset.tab === 'bubble' && asmrLevel() < ASMR_BUBBLE_NEED){
           Sound.play('oops');
           toast('🎁 뽁뽁이 놀이터는 말랑 레벨 ' + ASMR_BUBBLE_NEED + '부터 열려요! (지금 Lv.' + asmrLevel() + ' · 부품·황금 링을 모아봐)', 2200);
           return;
@@ -10363,15 +10319,6 @@ function openASMR(startTab){
         Sound.play('click'); setTab(b.dataset.tab);
       };
     });
-    const pv = inner.querySelector('#am-preview-btn');
-    pv.onclick = function(){
-      preview = !preview;
-      Sound.play('click');
-      pv.textContent = preview ? '👩‍👦 엄마 미리보기 켜짐 · 모든 스킨 열림' : '👩‍👦 엄마 미리보기';
-      pv.classList.toggle('pink', preview);
-      toast(preview ? '미리보기: 모든 스킨과 놀이를 열었어요!' : '미리보기를 껐어요.');
-      setTab(curTab);
-    };
     addCleanup(runCleanups);
     setTab(curTab);
   }, closeStage);
@@ -10407,7 +10354,7 @@ function openASMR(startTab){
 
   document.addEventListener('pointerdown', function(e){
     Sound.unlock();
-    const pr = e.target.closest('.btn3d,.round-btn,.hero,.profile,.eh-card,.opt,.eh-opt,.step-big,.game-card,.mom-btn,.mini-btn,.pal,.shape-btn,.tchip,.tool,.doll');
+    const pr = e.target.closest('.btn3d,.round-btn,.hero,.profile,.eh-card,.opt,.eh-opt,.step-big,.game-card,.mini-btn,.pal,.shape-btn,.tchip,.tool,.doll');
     if (pr){
       pr.classList.add('down');
       setTimeout(function(){ pr.classList.remove('down'); }, 130);
