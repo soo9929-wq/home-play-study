@@ -1393,9 +1393,9 @@ img{max-width:100%;display:block;}
 #eh-hero-zone{margin-top:14px;}
 .hero-banner{position:relative;height:130px;border-radius:28px;overflow:hidden;background-size:cover;background-position:center 30%;box-shadow:0 7px 0 rgba(60,40,120,.35), 0 0 0 4px #fff;cursor:pointer;}
 .hero-banner .hb-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(22,20,72,.82) 0%,rgba(22,20,72,.48) 54%,rgba(22,20,72,.04) 100%);}
-.hero-banner .hb-txt{position:absolute;left:16px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;color:#fff;right:88px;gap:3px;}
+.hero-banner .hb-txt{position:absolute;left:16px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;color:#fff;right:102px;gap:3px;}
 .hero-banner .hb-txt b{font-family:"Jua",sans-serif;font-weight:400;font-size:23px;line-height:1.15;text-shadow:0 2px 0 rgba(0,0,0,.35);word-break:keep-all;}
-.hero-banner .hb-txt span{font-size:13px;font-weight:800;color:#ffe9a8;line-height:1.4;word-break:keep-all;}
+.hero-banner .hb-txt span{font-size:12.5px;font-weight:800;color:#ffe9a8;line-height:1.4;word-break:keep-all;}
 .hero-banner .hb-avatar{position:absolute;right:12px;bottom:12px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 50% 28%,#fff7d1,#ffd76a 68%,#ffb300);box-shadow:0 5px 0 rgba(120,70,0,.45), 0 0 0 4px #fff;overflow:hidden;display:flex;align-items:center;justify-content:center;}
 .hero-banner .hb-avatar svg{width:100%;height:100%;display:block;}
 .hero-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin-top:12px;}
@@ -1416,6 +1416,7 @@ img{max-width:100%;display:block;}
 .hero-card.studio .hc-go{background:linear-gradient(180deg,#8ff07a,#37b648);box-shadow:0 3px 0 #1f7a2c;}
 @media (min-width:760px){
   .hero-banner{height:170px;}
+  .hero-banner .hb-txt{right:150px;}
   .hero-banner .hb-txt b{font-size:32px;}
   .hero-banner .hb-txt span{font-size:15px;}
   .hero-banner .hb-avatar{width:112px;height:112px;right:18px;bottom:16px;}
@@ -7737,13 +7738,13 @@ function renderHeroZone(){
   host.innerHTML =
     '<div class="hero-banner" data-hero="studio" role="button" tabindex="0" aria-label="내 히어로 모습 · 변신실 열기" style="background-image:url(\'assets/hero_card_banner.jpg\')">' +
       '<div class="hb-shade"></div>' +
-      '<div class="hb-txt"><b>은호의 히어로 3종 세트</b><span>🕸️ 거미줄 구출 · ⚡ 파워 링 달리기 · 🛡️ 히어로 변신실</span></div>' +
+      '<div class="hb-txt"><b>은호의 히어로 3종 세트</b><span>거미줄 구출 · 파워 링 달리기 · 히어로 변신실</span></div>' +
       '<div class="hb-avatar">' + heroSVG(o, { mini:true }) + '</div>' +
     '</div>' +
     '<div class="hero-cards">' +
       '<button class="hero-card web push" data-hero="web">' +
         '<span class="hc-thumb" style="background-image:url(\'assets/hero_web_bg.jpg\')"><i>🕸️</i></span>' +
-        '<span class="hc-body"><b>거미줄 글자 구출 작전</b><small>끌고! 쏘고! 친구를 구해요</small><em>🐾 구출 친구 ' + st.rescue + '명 · ' + (st.web ? ('클리어 ' + st.web + '번 ✅') : '아직 안 해봤어요') + '</em></span>' +
+        '<span class="hc-body"><b>거미줄 글자 구출 작전</b><small>끌고! 쏘고! 친구를 구해요</small><em>🐾 구출 ' + st.rescue + '명 · ' + (st.web ? ('클리어 ' + st.web + '번 ✅') : '아직 안 해봤어요') + '</em></span>' +
         '<span class="hc-go">GO ▶</span>' +
       '</button>' +
       '<button class="hero-card dash push" data-hero="dash">' +
@@ -8320,7 +8321,7 @@ function openHeroDash(){
         FX.confettiBurst({ getBoundingClientRect: function(){ return { left: cr.left + gx - 34, top: cr.top + gy - 76, width: 68, height: 68 }; } }, 34);
         for (let i = 0; i < 14; i++){ bursts.push({ x: gx, y: gy - 46, vx: (Math.random() - 0.5) * 280, vy: -80 - Math.random() * 240, life: 0.95, max: 0.95, r: 6 + Math.random() * 5 }); }
         runRings += 3; ehRing(3);
-        floaters.push({ x: gx, y: gy - 90, txt: '+3 링!', t: 0, color: '#ffd23f', size: 26 });
+        floaters.push({ x: gx, y: gy - 156, txt: '+3 링!', t: 0, color: '#ffd23f', size: 26 });
         boostEl.hidden = false; boostEl.classList.remove('show'); void boostEl.offsetWidth; boostEl.classList.add('show');
         stTimeout(function(){ boostEl.hidden = true; }, 1300);
         showHint('⚡ ' + g.q.answer + ' 정답! 부스트!!', true, 2100);
@@ -8455,7 +8456,7 @@ function openHeroDash(){
     }
     function drawGate(g, t){
       const s = 0.44 + 0.74 * tAt(g.y);
-      const w = Math.max(46, laneSp(g.y) * 0.88), h = 100 * s;
+      const w = Math.max(46, laneSp(g.y) * 0.80), h = 100 * s;
       const total = g.result === 'hit' ? 0.42 : 1.05;
       g.opts.forEach(function(o){
         const cx = laneX(g.y, o.lane);
