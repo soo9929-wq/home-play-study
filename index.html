@@ -1362,6 +1362,7 @@ img{max-width:100%;display:block;}
 .log-child .lc-line{font-size:14px;font-weight:700;color:#4a4470;line-height:1.55;word-break:keep-all;}
 .log-note{font-size:13px;font-weight:700;color:#7a6a9c;line-height:1.5;margin:4px 2px 10px;word-break:keep-all;}
 .sheet-btn-row{display:flex;flex-direction:column;gap:8px;}
+.share-plain{user-select:text;-webkit-user-select:text;background:#fff;border-radius:18px;padding:14px 15px;font-size:17px;font-weight:800;line-height:1.6;color:#3a2d6b;white-space:pre-wrap;word-break:keep-all;box-shadow:inset 0 0 0 2px #e3d9f5;}
 
 /* 정자 획순 따라쓰기 v2 */
 .trace-top{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;}
@@ -2099,15 +2100,28 @@ function missionMessage(child){
   const stT = o.steps.length ? ('놀이 ' + o.steps.length + '가지 완료') : ('맞힌 것 ' + (o.correct || 0) + '개');
   return '[우리 집 놀이 공부방] 오늘 은호 미션 완료! ⭐ 출석 도장 OK · ' + stT + ' · 황금 링 ' + S.eh.rings + '개!';
 }
+function showPlainShareText(txt){
+  /* 복사가 막힌 화면(앱 웹뷰 등)에서도 길게 눌러 선택·복사할 수 있게 글자를 그대로 보여준다 */
+  const safe = String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  openSheet('💌 엄마한테 보낼 자랑 메시지',
+    '<p class="log-note">아래 글을 길게 눌러서 복사한 다음, 엄마한테 붙여넣어 보내줘!</p>' +
+    '<div class="share-plain" id="share-plain">' + safe + '</div>' +
+    '<div class="sheet-btn-row" style="margin-top:10px"><button class="btn3d white push" id="share-plain-close">닫기</button></div>');
+  const el = $('#share-plain');
+  if (el){ try { const r = document.createRange(); r.selectNodeContents(el); const g = window.getSelection(); g.removeAllRanges(); g.addRange(r); } catch(e){} }
+  const cb = $('#share-plain-close'); if (cb) cb.onclick = function(){ closeSheet(); };
+}
 function copyMissionText(txt){
   const fallback = function(){
+    let ok = false;
     try {
       const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select();
-      let ok = false; try { ok = document.execCommand('copy'); } catch(e){}
+      try { ok = document.execCommand('copy'); } catch(e){ ok = false; }
       document.body.removeChild(ta);
-      toast(ok ? '📋 자랑 메시지를 복사했어요! 엄마한테 붙여넣기 해줘 💌' : ('📋 ' + txt), ok ? 2600 : 5200);
-    } catch(e){ toast('📋 ' + txt, 5200); }
+    } catch(e){ ok = false; }
+    if (ok){ toast('📋 자랑 메시지를 복사했어요! 엄마한테 붙여넣기 해줘 💌', 2600); return; }
+    showPlainShareText(txt);
   };
   if (navigator.clipboard && navigator.clipboard.writeText){
     try { navigator.clipboard.writeText(txt).then(function(){ toast('📋 자랑 메시지를 복사했어요! 엄마한테 붙여넣기 해줘 💌', 2600); }, fallback); return; } catch(e){}
